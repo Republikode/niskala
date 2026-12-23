@@ -1,0 +1,578 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ProjectRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+  BLOCKED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ConversationMemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
+
+enum FileVisibility {
+  PRIVATE
+  PROJECT
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_UPDATED
+  TASK_COMMENTED
+  PROJECT_INVITATION
+  TEAM_INVITATION
+  NEW_MESSAGE
+  FILE_SHARED
+  SYSTEM
+}
+
+// ==========================================
+// USER
+// ==========================================
+
+model User {
+  id           String  @id @default(cuid()) @db.VarChar(191)
+  name         String? @db.VarChar(100)
+  username     String? @unique @db.VarChar(30)
+  email        String? @unique @db.VarChar(191)
+  passwordHash String? @db.VarChar(255)
+
+  image         String?   @db.Text
+  emailVerified DateTime? @db.DateTime(3)
+
+  status UserStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  // Authentication relations
+  accounts                Account[]
+  sessions                Session[]
+  teamMemberships         TeamMember[]
+  createdProjects         Project[]
+  projectMemberships      ProjectMember[]
+  createdTasks            Task[]               @relation("TaskCreator")
+  assignedTasks           Task[]               @relation("TaskAssignee")
+  taskComments            TaskComment[]
+  conversationMemberships ConversationMember[]
+  createdConversations    Conversation[]       @relation("ConversationCreator")
+  messages                Message[]
+  files                   File[]
+  notifications           Notification[]
+  preferences             UserPreference?
+  createdTeams            Team[]               @relation("TeamCreator")
+  folders                 Folder[]
+  sentTeamInvitations     TeamInvitation[]     @relation("TeamInvitationSender")
+  sentProjectInvitations  ProjectInvitation[]  @relation("ProjectInvitationSender")
+
+  @@map("users")
+}
+
+model TeamMember {
+  id     String @id @default(cuid()) @db.VarChar(191)
+  teamId String @db.VarChar(191)
+  userId String @db.VarChar(191)
+
+  role TeamRole @default(MEMBER)
+
+  joinedAt DateTime @default(now()) @db.DateTime(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+model Team {
+  id          String  @id @default(cuid()) @db.VarChar(191)
+  name        String  @db.VarChar(100)
+  slug        String  @unique @db.VarChar(120)
+  description String? @db.Text
+  avatarUrl   String? @db.Text
+  createdById String  @db.VarChar(191)
+  createdBy   User    @relation("TeamCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  members     TeamMember[]
+  projects    ProjectTeam[]
+  invitations TeamInvitation[]
+
+  @@map("teams")
+}
+
+model ProjectMember {
+  id        String @id @default(cuid()) @db.VarChar(191)
+  projectId String @db.VarChar(191)
+  userId    String @db.VarChar(191)
+
+  role ProjectRole @default(MEMBER)
+
+  joinedAt DateTime @default(now()) @db.DateTime(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model ProjectTeam {
+  id        String @id @default(cuid()) @db.VarChar(191)
+  projectId String @db.VarChar(191)
+  teamId    String @db.VarChar(191)
+
+  joinedAt DateTime @default(now()) @db.DateTime(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, teamId])
+  @@index([teamId])
+  @@map("project_teams")
+}
+
+model Project {
+  id          String  @id @default(cuid()) @db.VarChar(191)
+  name        String  @db.VarChar(150)
+  slug        String  @db.VarChar(180)
+  description String? @db.Text
+
+  createdById String @db.VarChar(191)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  deletedAt DateTime? @db.DateTime(3)
+
+  createdBy   User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  teams       ProjectTeam[]
+  members     ProjectMember[]
+  tasks       Task[]
+  labels      TaskLabel[]
+  files       File[]
+  folders     Folder[]
+  invitations ProjectInvitation[]
+
+  @@unique([createdById, slug])
+  @@map("projects")
+}
+
+model TaskLabelAssignment {
+  taskId  String @db.VarChar(191)
+  labelId String @db.VarChar(191)
+
+  task  Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label TaskLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@index([labelId])
+  @@map("task_label_assignments")
+}
+
+model TaskLabel {
+  id    String @id @default(cuid()) @db.VarChar(191)
+  name  String @db.VarChar(50)
+  color String @default("#64748b") @db.VarChar(20)
+
+  projectId String @db.VarChar(191)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  project Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   TaskLabelAssignment[]
+
+  @@unique([projectId, name])
+  @@map("task_labels")
+}
+
+model TaskComment {
+  id      String @id @default(cuid()) @db.VarChar(191)
+  content String @db.Text
+
+  taskId String @db.VarChar(191)
+  userId String @db.VarChar(191)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@index([userId])
+  @@map("task_comments")
+}
+
+model Task {
+  id          String  @id @default(cuid()) @db.VarChar(191)
+  title       String  @db.VarChar(200)
+  description String? @db.Text
+
+  status   TaskStatus   @default(TODO)
+  priority TaskPriority @default(MEDIUM)
+
+  position Float @default(0)
+
+  projectId   String  @db.VarChar(191)
+  createdById String  @db.VarChar(191)
+  assigneeId  String? @db.VarChar(191)
+
+  dueDate     DateTime? @db.DateTime(3)
+  completedAt DateTime? @db.DateTime(3)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignee  User?   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  comments    TaskComment[]
+  labels      TaskLabelAssignment[]
+  attachments FileAttachment[]
+
+  @@index([projectId, status, position])
+  @@index([assigneeId])
+  @@index([createdById])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+model Message {
+  id      String      @id @default(cuid()) @db.VarChar(191)
+  content String?     @db.Text
+  type    MessageType @default(TEXT)
+
+  conversationId String  @db.VarChar(191)
+  senderId       String? @db.VarChar(191)
+
+  editedAt  DateTime? @db.DateTime(3)
+  deletedAt DateTime? @db.DateTime(3)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  attachments FileAttachment[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model ConversationMember {
+  conversationId String @db.VarChar(191)
+  userId         String @db.VarChar(191)
+
+  role       ConversationMemberRole @default(MEMBER)
+  joinedAt   DateTime               @default(now()) @db.DateTime(3)
+  lastReadAt DateTime?              @db.DateTime(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+model Conversation {
+  id   String           @id @default(cuid()) @db.VarChar(191)
+  type ConversationType @default(DIRECT)
+
+  name        String? @db.VarChar(100)
+  image       String? @db.Text
+  description String? @db.Text
+
+  createdById String? @db.VarChar(191)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  createdBy User?                @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members   ConversationMember[]
+  messages  Message[]
+
+  @@index([createdById])
+  @@index([type])
+  @@map("conversations")
+}
+
+model File {
+  id           String @id @default(cuid()) @db.VarChar(191)
+  name         String @db.VarChar(255)
+  originalName String @db.VarChar(255)
+
+  mimeType    String @db.VarChar(150)
+  size        BigInt
+  storagePath String @db.VarChar(500)
+
+  visibility FileVisibility @default(PRIVATE)
+
+  ownerId   String  @db.VarChar(191)
+  projectId String? @db.VarChar(191)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  folderId String? @db.VarChar(191)
+  folder   Folder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  attachments FileAttachment[]
+
+  @@index([ownerId])
+  @@index([projectId])
+  @@index([visibility])
+  @@index([folderId])
+  @@map("files")
+}
+
+model UserPreference {
+  id String @id @default(cuid()) @db.VarChar(191)
+
+  userId String @unique @db.VarChar(191)
+
+  theme String @default("system") @db.VarChar(20)
+
+  emailNotifications   Boolean @default(true)
+  pushNotifications    Boolean @default(true)
+  desktopNotifications Boolean @default(true)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model Notification {
+  id String @id @default(cuid()) @db.VarChar(191)
+
+  userId String           @db.VarChar(191)
+  type   NotificationType
+
+  title   String @db.VarChar(150)
+  message String @db.Text
+
+  link   String?   @db.VarChar(500)
+  isRead Boolean   @default(false)
+  readAt DateTime? @db.DateTime(3)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Folder {
+  id   String @id @default(cuid()) @db.VarChar(191)
+  name String @db.VarChar(255)
+
+  // Folder bisa berada di dalam folder lain
+  parentId String?  @db.VarChar(191)
+  parent   Folder?  @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children Folder[] @relation("FolderHierarchy")
+
+  // Folder dimiliki user dan opsional terhubung ke project
+  ownerId String @db.VarChar(191)
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  projectId String?  @db.VarChar(191)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  // Metadata
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  files File[]
+
+  @@index([parentId])
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+model FileAttachment {
+  id String @id @default(cuid()) @db.VarChar(191)
+
+  fileId String @db.VarChar(191)
+  file   File   @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  taskId String? @db.VarChar(191)
+  task   Task?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  messageId String?  @db.VarChar(191)
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([fileId])
+  @@index([taskId])
+  @@index([messageId])
+  @@map("file_attachments")
+}
+
+model TeamInvitation {
+  id String @id @default(cuid()) @db.VarChar(191)
+
+  teamId String @db.VarChar(191)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  email String   @db.VarChar(255)
+  role  TeamRole @default(MEMBER)
+
+  token String @unique @db.VarChar(255)
+
+  invitedById String @db.VarChar(191)
+  invitedBy   User   @relation("TeamInvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  expiresAt  DateTime  @db.DateTime(3)
+  acceptedAt DateTime? @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @db.DateTime(3)
+
+  @@index([teamId, email])
+  @@index([invitedById])
+  @@index([expiresAt])
+}
+
+model ProjectInvitation {
+  id String @id @default(cuid()) @db.VarChar(191)
+
+  projectId String  @db.VarChar(191)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  email String      @db.VarChar(255)
+  role  ProjectRole @default(MEMBER)
+
+  token String @unique @db.VarChar(255)
+
+  invitedById String @db.VarChar(191)
+  invitedBy   User   @relation("ProjectInvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  expiresAt  DateTime  @db.DateTime(3)
+  acceptedAt DateTime? @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @db.DateTime(3)
+
+  @@index([projectId, email])
+  @@index([invitedById])
+  @@index([expiresAt])
+}
+
+// ==========================================
+// AUTH.JS ACCOUNT
+// ==========================================
+
+model Account {
+  id     String @id @default(cuid()) @db.VarChar(191)
+  userId String @db.VarChar(191)
+
+  type              String @db.VarChar(50)
+  provider          String @db.VarChar(100)
+  providerAccountId String @db.VarChar(191)
+
+  refresh_token String? @db.Text
+  access_token  String? @db.Text
+  expires_at    Int?
+  token_type    String? @db.VarChar(50)
+  scope         String? @db.Text
+  id_token      String? @db.Text
+  session_state String? @db.VarChar(191)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+// ==========================================
+// AUTH.JS SESSION
+// ==========================================
+
+model Session {
+  id           String   @id @default(cuid()) @db.VarChar(191)
+  sessionToken String   @unique @db.VarChar(191)
+  userId       String   @db.VarChar(191)
+  expires      DateTime @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ==========================================
+// AUTH.JS VERIFICATION TOKEN
+// ==========================================
+
+model VerificationToken {
+  identifier String   @db.VarChar(191)
+  token      String   @db.VarChar(191)
+  expires    DateTime @db.DateTime(3)
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
