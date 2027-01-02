@@ -2,7 +2,7 @@
 
 ## Status dan cakupan
 
-Dokumen ini adalah **rancangan kontrak**, bukan jaminan seluruh endpoint telah tersedia. Sumber: `doc/prd.md`, `prisma/schema.prisma`, `lib/api-response.ts`, dan `lib/errors.ts`. Rancangan mencakup tiket #16–#25. Detail backlog GitHub belum diverifikasi. `GET /api/health` dan endpoint autentikasi/akun tiket #16 sudah memiliki implementasi; route register, Auth.js catch-all, dan dashboard masih berupa placeholder. Endpoint lain dalam dokumen ini adalah usulan untuk implementasi dan perlu disepakati per tiket. Nama path, nilai default, kode error khusus, dan kebijakan akses yang tidak ditetapkan PRD merupakan usulan, bukan fakta implementasi.
+Dokumen ini adalah **rancangan kontrak**, bukan jaminan seluruh endpoint telah tersedia. Sumber: `doc/prd.md`, `prisma/schema.prisma`, `lib/api-response.ts`, dan `lib/errors.ts`. Rancangan mencakup tiket #16–#25. Detail backlog GitHub belum diverifikasi. `GET /api/health`, endpoint autentikasi/akun tiket #16, dan dashboard (#18) sudah memiliki implementasi; route register dan Auth.js catch-all masih berupa placeholder. Endpoint lain dalam dokumen ini adalah usulan untuk implementasi dan perlu disepakati per tiket. Nama path, nilai default, kode error khusus, dan kebijakan akses yang tidak ditetapkan PRD merupakan usulan, bukan fakta implementasi.
 
 Base path: `/api`. ID adalah string; tanggal/waktu menggunakan ISO-8601 UTC. Request JSON memakai `Content-Type: application/json`; semua endpoint privat menggunakan `Authorization: Bearer <accessToken>`. Jangan kirim password hash, token internal, atau `storagePath` dalam respons. Contoh data dan token hanyalah ilustrasi.
 
@@ -79,9 +79,30 @@ Registrasi publik versus undangan wajib belum ditetapkan; endpoint register belu
 
 ## Dashboard (#18)
 
+Status: **diimplementasikan**.
+
+`GET /api/dashboard` mengembalikan ringkasan milik pengguna yang login dalam satu request. Metrik dihitung di database dengan `count`, `groupBy`, dan `findMany` terbatas:
+
+- `projectCount`: jumlah proyek aktif (`deletedAt = null`) tempat pengguna menjadi anggota `ProjectMember`.
+- `tasksByStatus`: jumlah task per status (`TODO`, `IN_PROGRESS`, `REVIEW`, `DONE`, `BLOCKED`, selalu lengkap dengan nilai `0` bila kosong) dari proyek aktif yang dapat diakses pengguna. Task di proyek terhapus atau proyek yang bukan milik pengguna tidak dihitung.
+- `unreadNotifications`: jumlah notifikasi milik pengguna dengan `isRead = false`.
+- `recentActivity`: maksimal **5** task terbaru (`updatedAt desc`, lalu `id desc`) dari proyek aktif yang dapat diakses pengguna; field tiap item mengikuti bentuk task pada #23.
+
+Endpoint tidak menerima query parameter; parameter apa pun ditolak `422`.
+
 | Method & path | Akses | Query / params | Body | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| GET `/api/dashboard` | Login; data yang dapat diakses | — | — | 200 `{"success":true,"data":{"projectCount":2,"tasksByStatus":{"TODO":1,"IN_PROGRESS":2,"REVIEW":0,"DONE":3,"BLOCKED":0},"recentActivity":[],"unreadNotifications":1}}` | 401, 403 |
+| GET `/api/dashboard` | Login; data yang dapat diakses | — | — | 200 `{"success":true,"data":{"projectCount":2,"tasksByStatus":{"TODO":1,"IN_PROGRESS":2,"REVIEW":0,"DONE":3,"BLOCKED":0},"recentActivity":[{"id":"ctask1","projectId":"cproject1","title":"Tulis laporan","description":null,"status":"IN_PROGRESS","priority":"MEDIUM","position":0,"createdById":"cuser1","assigneeId":"cuser1","dueDate":null,"completedAt":null,"createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}],"unreadNotifications":1}}` | 401, 422 |
+
+Contoh uji:
+
+```sh
+# Ringkasan dashboard pengguna yang login
+curl "$BASE_URL/api/dashboard" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Query asing ditolak 422
+curl -i "$BASE_URL/api/dashboard?limit=10" -H "Authorization: Bearer $ACCESS_TOKEN"
+```
 
 ## Personal & group chat (#19)
 
