@@ -2,8 +2,6 @@ import { handleApiError } from "@/lib/errors";
 import { downloadFile } from "@/lib/file-operations";
 import { fileIdParamsSchema } from "@/lib/validation/file";
 
-export const runtime = "nodejs";
-
 export async function GET(
   request: Request,
   context: { params: Promise<{ fileId: string }> }

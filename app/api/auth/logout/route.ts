@@ -11,8 +11,8 @@ import { refreshTokenBodySchema } from "@/lib/validation/auth";
 
 export async function POST(request: Request) {
   try {
-    assertNoQuery(request);
     const user = await requireAuth(request);
+    assertNoQuery(request);
     const { refreshToken } = await parseJsonBody(
       request,
       refreshTokenBodySchema

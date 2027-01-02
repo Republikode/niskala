@@ -1,0 +1,1158 @@
+{
+  "info": {
+    "_postman_id": "3f0f0f5e-6a7c-4a97-9f5d-niskala2701",
+    "name": "Niskala API (#14-#25)",
+    "description": "Koleksi Postman untuk seluruh endpoint Niskala #14-#25 berdasarkan doc/API_CONTRACT.md. Set baseUrl, lalu jalankan Login untuk mengisi accessToken dan refreshToken. Beberapa request otomatis mengisi variabel ID (projectId, taskId, conversationId, fileId, invitationToken).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "email", "value": "ayu@example.test", "type": "string" },
+    { "key": "password", "value": "password-lama-yang-aman", "type": "string" },
+    { "key": "userId", "value": "cuser2", "type": "string" },
+    { "key": "teamId", "value": "cteam1", "type": "string" },
+    { "key": "projectId", "value": "cproject1", "type": "string" },
+    { "key": "taskId", "value": "ctask1", "type": "string" },
+    { "key": "conversationId", "value": "cconv1", "type": "string" },
+    { "key": "fileId", "value": "cfile1", "type": "string" },
+    { "key": "notificationId", "value": "cnotif1", "type": "string" },
+    { "key": "invitationToken", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Health (#14)",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Endpoint publik pengecekan layanan dan koneksi database."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Account (#16)",
+      "item": [
+        {
+          "name": "POST /api/auth/register (placeholder)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ayu\",\n  \"email\": \"ayu@example.test\",\n  \"password\": \"password-baru-yang-aman\",\n  \"invitationToken\": \"<invitation-token>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Placeholder: route masih export {} dan belum diimplementasikan pada #16."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "if (data.refreshToken) pm.collectionVariables.set('refreshToken', data.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login publik; accessToken (15 menit) dan refreshToken (30 hari) disimpan otomatis ke variabel koleksi."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "if (data.refreshToken) pm.collectionVariables.set('refreshToken', data.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Rotasi refresh token; pasangan token baru disimpan otomatis. Pemakaian ulang token lama menghasilkan 401."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Mencabut family refresh token milik pengguna yang login."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "me"]
+            },
+            "description": "Profil pengguna yang login. Query apa pun ditolak 422."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ayu Putri\",\n  \"username\": \"ayu\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "me"]
+            },
+            "description": "Hanya field name dan username yang diizinkan."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/me/password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"password-lama-yang-aman\",\n  \"newPassword\": \"password-baru-yang-aman\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "me", "password"]
+            },
+            "description": "newPassword 12-128 karakter dan wajib berbeda dari currentPassword; seluruh refresh token dicabut."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Dashboard (#18)",
+      "item": [
+        {
+          "name": "GET /api/dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard"]
+            },
+            "description": "Ringkasan projectCount, tasksByStatus (5 status), recentActivity maksimal 5, dan unreadNotifications."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Chat (#19)",
+      "item": [
+        {
+          "name": "GET /api/conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Daftar percakapan milik pengguna yang login."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/conversations (direct)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) pm.collectionVariables.set('conversationId', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"DIRECT\",\n  \"userId\": \"{{userId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations"]
+            },
+            "description": "Direct chat idempotent: 201 jika baru, 200 jika room pasangan sudah ada."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/conversations (group)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) pm.collectionVariables.set('conversationId', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"GROUP\",\n  \"name\": \"Tim Internal\",\n  \"description\": \"Ruang koordinasi\",\n  \"memberIds\": [\"{{userId}}\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations"]
+            },
+            "description": "Group chat; pembuat otomatis ADMIN dan anggota lain MEMBER."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/conversations/{conversationId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations", "{{conversationId}}"]
+            },
+            "description": "Detail percakapan beserta daftar anggota; non-anggota 403, tidak ada 404."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/conversations/{conversationId}/members",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations", "{{conversationId}}", "members"]
+            },
+            "description": "Hanya ADMIN grup untuk percakapan GROUP. Sudah menjadi anggota 409; direct 400."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/conversations/{conversationId}/members/{userId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}/members/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations", "{{conversationId}}", "members", "{{userId}}"]
+            },
+            "description": "ADMIN dapat menghapus anggota lain; anggota dapat keluar sendiri; ADMIN terakhir tidak dapat dihapus (400)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/conversations/{conversationId}/messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}/messages?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations", "{{conversationId}}", "messages"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Riwayat pesan terbaru lebih dulu (createdAt desc) dengan paginasi."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/conversations/{conversationId}/messages",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TEXT\",\n  \"content\": \"Halo\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "conversations", "{{conversationId}}", "messages"]
+            },
+            "description": "Mengirim pesan TEXT (content 1-10000 setelah trim), memicu event Pusher message.created dan notifikasi NEW_MESSAGE best-effort."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Real-time Pusher (#20)",
+      "item": [
+        {
+          "name": "POST /api/pusher/auth",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded", "type": "text" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "socket_id", "value": "123.456", "type": "text" },
+                { "key": "channel_name", "value": "private-conversation-{{conversationId}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pusher/auth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pusher", "auth"]
+            },
+            "description": "Otorisasi channel privat private-conversation-{conversationId}. Respons sukses mengikuti format SDK Pusher; 503 bila kredensial server belum lengkap."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Files (#21)",
+      "item": [
+        {
+          "name": "POST /api/files (upload)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) pm.collectionVariables.set('fileId', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "", "description": "Pilih file valid (mis. PDF/JPG/PNG/TXT/DOCX/XLSX/PPTX), maks. 10 MB" },
+                { "key": "projectId", "value": "{{projectId}}", "type": "text", "description": "Opsional; wajib untuk visibility=PROJECT" },
+                { "key": "visibility", "value": "PROJECT", "type": "text", "description": "PRIVATE atau PROJECT" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/files",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"]
+            },
+            "description": "Multipart upload dengan field file serta opsional projectId/visibility. Maksimum 10 MB; ekstensi/MIME di luar allowlist 422; >10 MB 413."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/files",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files?page=1&limit=20&projectId={{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "projectId", "value": "{{projectId}}" }
+              ]
+            },
+            "description": "Daftar file milik sendiri atau file PROJECT pada proyek aktif yang diikuti. Hapus query projectId bila tidak diperlukan."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/files/{fileId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}"]
+            },
+            "description": "Metadata file; storagePath tidak pernah dikembalikan."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/files/{fileId}/download",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}", "download"]
+            },
+            "description": "Download biner dengan Content-Disposition attachment dan X-Content-Type-Options nosniff; gunakan Send and Download di Postman."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/files/{fileId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}"]
+            },
+            "description": "Pemilik file atau OWNER/ADMIN proyek yang berhak."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Projects (#22)",
+      "item": [
+        {
+          "name": "GET /api/projects",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects?page=1&limit=20&search=niskala",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "search", "value": "niskala" }
+              ]
+            },
+            "description": "Daftar proyek aktif yang diikuti pengguna."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) pm.collectionVariables.set('projectId', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Niskala\",\n  \"slug\": \"niskala\",\n  \"description\": \"Proyek internal\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"]
+            },
+            "description": "Pembuat otomatis menjadi OWNER proyek. Slug unik per pembuat."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/projects/{projectId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "Detail proyek aktif untuk anggota; non-anggota 403; tidak ada/terhapus 404."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/projects/{projectId}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Niskala Baru\",\n  \"description\": \"Diperbarui\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "Hanya OWNER/ADMIN proyek; minimal satu field."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/projects/{projectId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "Hanya OWNER proyek; soft delete dengan mengisi deletedAt."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/projects/{projectId}/members",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Daftar anggota proyek untuk anggota proyek."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "8. Tasks & Comments (#23)",
+      "item": [
+        {
+          "name": "GET /api/projects/{projectId}/tasks",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks?page=1&limit=20&status=TODO&priority=HIGH&sortBy=updatedAt&sortOrder=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "status", "value": "TODO" },
+                { "key": "priority", "value": "HIGH" },
+                { "key": "sortBy", "value": "updatedAt" },
+                { "key": "sortOrder", "value": "desc" }
+              ]
+            },
+            "description": "Filter status, priority, assigneeId, search; sortBy createdAt/updatedAt/dueDate/title/position."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/projects/{projectId}/tasks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) pm.collectionVariables.set('taskId', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tulis laporan\",\n  \"description\": \"Detail logbook\",\n  \"assigneeId\": \"{{userId}}\",\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"2027-01-10T00:00:00.000Z\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks"]
+            },
+            "description": "Assignee wajib anggota proyek aktif yang sama (422 bila bukan); notifikasi TASK_ASSIGNED dibuat best-effort."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/projects/{projectId}/tasks/{taskId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks", "{{taskId}}"]
+            },
+            "description": "Detail task untuk anggota proyek aktif."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/tasks/{taskId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Alias datar detail task."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/projects/{projectId}/tasks/{taskId}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tulis laporan baru\",\n  \"status\": \"IN_PROGRESS\",\n  \"priority\": \"HIGH\",\n  \"position\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks", "{{taskId}}"]
+            },
+            "description": "OWNER/ADMIN proyek atau pembuat/assignee task. Status DONE mengisi completedAt; status lain mengosongkannya."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/tasks/{taskId}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Alias datar PATCH task; aturan akses sama dengan path bersarang."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/projects/{projectId}/tasks/{taskId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks", "{{taskId}}"]
+            },
+            "description": "OWNER/ADMIN proyek atau pembuat task."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/tasks/{taskId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Alias datar DELETE task."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/projects/{projectId}/tasks/{taskId}/comments",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks/{{taskId}}/comments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks", "{{taskId}}", "comments"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Riwayat komentar/log progres task, urut createdAt asc."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/projects/{projectId}/tasks/{taskId}/comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Sedang dikerjakan\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks/{{taskId}}/comments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks", "{{taskId}}", "comments"]
+            },
+            "description": "Anggota proyek dapat menambah komentar log progres; content 1-10000 setelah trim."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "9. Notifications (#24)",
+      "item": [
+        {
+          "name": "GET /api/notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Daftar notifikasi milik pengguna; tambah isRead=true/false untuk filter."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/notifications/unread-count",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread-count",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "unread-count"]
+            },
+            "description": "Jumlah notifikasi belum dibaca milik pengguna; query apa pun ditolak 422."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/notifications/{notificationId}/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "{{notificationId}}", "read"]
+            },
+            "description": "Idempotent; milik pengguna lain 403, tidak ada 404."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/notifications/read-all",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "read-all"]
+            },
+            "description": "Menandai seluruh notifikasi pengguna sebagai sudah dibaca."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10. Teams (#25)",
+      "item": [
+        {
+          "name": "GET /api/teams",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Daftar tim yang diikuti pengguna."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/teams/{teamId}/members",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams", "{{teamId}}", "members"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Daftar anggota tim; mendukung search nama/email/username."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/teams/{teamId}/members/{userId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams", "{{teamId}}", "members", "{{userId}}"]
+            },
+            "description": "Detail profil anggota tim; non-anggota 403, anggota tidak ada 404."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/teams/{teamId}/invitations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data || {};",
+                  "if (data.token) pm.collectionVariables.set('invitationToken', data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"baru@example.test\",\n  \"role\": \"MEMBER\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/invitations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams", "{{teamId}}", "invitations"]
+            },
+            "description": "OWNER/ADMIN tim; hanya OWNER yang dapat mengundang role OWNER. Token undangan dikembalikan sekali dan disimpan otomatis."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/team-invitations/accept",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/team-invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "team-invitations", "accept"]
+            },
+            "description": "Email akun harus sama (case-insensitive) dengan email undangan; undangan berlaku 7 hari dan sekali pakai."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/teams/{teamId}/members/{userId}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams", "{{teamId}}", "members", "{{userId}}"]
+            },
+            "description": "OWNER/ADMIN tim; hanya OWNER yang dapat menetapkan atau mengubah OWNER; OWNER terakhir tidak dapat diturunkan (400)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/teams/{teamId}/members/{userId}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teams", "{{teamId}}", "members", "{{userId}}"]
+            },
+            "description": "OWNER/ADMIN tim; hanya OWNER yang dapat menghapus OWNER; OWNER terakhir tidak dapat dihapus (400)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

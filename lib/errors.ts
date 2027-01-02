@@ -17,7 +17,22 @@ export class AppError extends Error {
   }
 }
 
+function isNextPrerenderInterruption(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_PRERENDER_INTERRUPTED")
+  );
+}
+
 export function handleApiError(error: unknown) {
+  // Next.js internal control-flow signal must not be swallowed into a JSON error response.
+  if (isNextPrerenderInterruption(error)) {
+    throw error;
+  }
+
   if (error instanceof AppError) {
     return fail(error.code, error.message, error.statusCode, error.details);
   }

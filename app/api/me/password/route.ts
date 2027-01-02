@@ -12,8 +12,8 @@ import { changePasswordSchema } from "@/lib/validation/me";
 
 export async function PATCH(request: Request) {
   try {
-    assertNoQuery(request);
     const currentUser = await requireAuth(request);
+    assertNoQuery(request);
     const { currentPassword, newPassword } = await parseJsonBody(
       request,
       changePasswordSchema

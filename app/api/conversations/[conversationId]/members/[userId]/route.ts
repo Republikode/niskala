@@ -3,6 +3,7 @@ import { ok } from "@/lib/api-response";
 import { requireConversationMembership } from "@/lib/chat-access";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { assertNoQuery } from "@/lib/request-validation";
 import { conversationMemberParamsSchema } from "@/lib/validation/chat";
 
 export async function DELETE(
@@ -14,6 +15,7 @@ export async function DELETE(
     const { conversationId, userId } = conversationMemberParamsSchema.parse(
       await context.params
     );
+    assertNoQuery(request);
 
     const { conversation, membership } = await requireConversationMembership(
       conversationId,

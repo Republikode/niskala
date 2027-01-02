@@ -1,8 +1,6 @@
 import { handleApiError } from "@/lib/errors";
 import { listFiles, uploadFile } from "@/lib/file-operations";
 
-export const runtime = "nodejs";
-
 export async function GET(request: Request) {
   try {
     return await listFiles(request);

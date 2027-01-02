@@ -2,7 +2,7 @@
 
 ## Status dan cakupan
 
-Dokumen ini adalah **rancangan kontrak**, bukan jaminan seluruh endpoint telah tersedia. Sumber: `doc/prd.md`, `prisma/schema.prisma`, `lib/api-response.ts`, dan `lib/errors.ts`. Rancangan mencakup tiket #16–#25. Detail backlog GitHub belum diverifikasi. `GET /api/health`, endpoint autentikasi/akun tiket #16, dan dashboard (#18) sudah memiliki implementasi; route register dan Auth.js catch-all masih berupa placeholder. Endpoint lain dalam dokumen ini adalah usulan untuk implementasi dan perlu disepakati per tiket. Nama path, nilai default, kode error khusus, dan kebijakan akses yang tidak ditetapkan PRD merupakan usulan, bukan fakta implementasi.
+Dokumen ini adalah **kontrak API aktual** untuk tiket #14–#25 dan telah disinkronkan dengan implementasi di `app/api`. Sumber: `doc/PRD.md`, `prisma/schema.prisma`, `lib/api-response.ts`, dan `lib/errors.ts`. `GET /api/health` (#14), autentikasi/akun (#16), RBAC (#17), dashboard (#18), chat & Pusher (#19–#20), file privat (#21), proyek (#22), task/logbook (#23), notifikasi (#24), dan tim (#25) sudah diimplementasikan dan diuji. Pengecualian: `POST /api/auth/register` dan route Auth.js catch-all (`/api/auth/[...nextauth]`) masih berupa placeholder `export {}` dan belum melayani request.
 
 Base path: `/api`. ID adalah string; tanggal/waktu menggunakan ISO-8601 UTC. Request JSON memakai `Content-Type: application/json`; semua endpoint privat menggunakan `Authorization: Bearer <accessToken>`. Jangan kirim password hash, token internal, atau `storagePath` dalam respons. Contoh data dan token hanyalah ilustrasi.
 
@@ -14,13 +14,13 @@ Sesuai `lib/api-response.ts`, respons sukses memiliki `success`, `data`, dan `me
 {"success":true,"data":{"id":"cuser1","name":"Ayu"}}
 ```
 
-Contoh list dengan metadata paginasi (nama field sesuai helper; kebijakan halaman di bawah merupakan usulan):
+Contoh list dengan metadata paginasi:
 
 ```json
 {"success":true,"data":[{"id":"cproject1","name":"Niskala"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}
 ```
 
-Usulan untuk list: `page` integer >= 1, `limit` integer 1–100, default `page=1&limit=20`; `total` jumlah hasil setelah filter, `hasMore` menunjukkan halaman berikutnya. Field `meta` bersifat opsional pada helper; helper tidak menerapkan validasi atau menghitung paginasi. Query yang tidak valid menghasilkan 422. Pagination cursor untuk chat belum ditentukan; contoh dokumen ini menggunakan halaman.
+Ketentuan list: `page` integer >= 1, `limit` integer 1–100, default `page=1&limit=20`; `total` jumlah hasil setelah filter, `hasMore` menunjukkan halaman berikutnya. Helper `ok` tidak memvalidasi atau menghitung paginasi; setiap route memvalidasi query dengan Zod dan menolak query asing/bernilai tidak valid dengan `422`. Field `meta` bersifat opsional pada helper.
 
 Format error:
 
@@ -28,7 +28,7 @@ Format error:
 {"success":false,"error":{"code":"VALIDATION_ERROR","message":"Data yang dikirim tidak valid","details":{"issues":{"name":["Required"]}}}}
 ```
 
-`details` opsional. `handleApiError` memetakan Zod ke **422** `VALIDATION_ERROR`, Prisma P2002 ke **409** `CONFLICT`, P2025 ke **404** `NOT_FOUND`, P2003 ke **400** `INVALID_REFERENCE`, dan error tak dikenal ke **500** `INTERNAL_SERVER_ERROR` atau `DATABASE_ERROR`. `AppError` menentukan kode/status sendiri. Contoh error usulan yang dapat dirujuk setiap endpoint:
+`details` opsional. `handleApiError` memetakan Zod ke **422** `VALIDATION_ERROR`, Prisma P2002 ke **409** `CONFLICT`, P2025 ke **404** `NOT_FOUND`, P2003 ke **400** `INVALID_REFERENCE`, dan error tak dikenal ke **500** `INTERNAL_SERVER_ERROR` tanpa membocorkan stack trace/pesan internal. `AppError` menentukan kode/status sendiri. Contoh error yang dapat dirujuk setiap endpoint:
 
 | HTTP | Contoh respons JSON | Kapan |
 |---|---|---|
@@ -37,10 +37,18 @@ Format error:
 | 403 | `{"success":false,"error":{"code":"FORBIDDEN","message":"Anda tidak memiliki akses"}}` | Tidak memiliki role, keanggotaan, atau kepemilikan yang diperlukan |
 | 404 | `{"success":false,"error":{"code":"NOT_FOUND","message":"Data tidak ditemukan"}}` | Resource tidak ditemukan |
 | 409 | `{"success":false,"error":{"code":"CONFLICT","message":"Data sudah ada (melanggar aturan unik)"}}` | Konflik data unik |
-| 413 | `{"success":false,"error":{"code":"FILE_TOO_LARGE","message":"Ukuran file melebihi batas"}}` | File melebihi 10 MB; kode usulan |
+| 413 | `{"success":false,"error":{"code":"FILE_TOO_LARGE","message":"Ukuran file melebihi batas"}}` | File melebihi 10 MB |
 | 422 | Contoh `VALIDATION_ERROR` di atas | Validasi Zod gagal |
 
-Kode `BAD_REQUEST` dan `FILE_TOO_LARGE` adalah usulan. `UNAUTHORIZED` (401) dan `FORBIDDEN` (403) dipakai oleh guard autentikasi/otorisasi melalui `AppError` dan envelope `fail` dari `lib/api-response.ts`, berbentuk `{"success":false,"error":{"code":"UNAUTHORIZED|FORBIDDEN","message":"..."}}`. Per endpoint, kolom error di bawah mengacu pada contoh ini; 422 juga berlaku untuk validasi body, query, dan parameter. Error lain seperti 409 dan 500 dapat terjadi bila relevan. Jangan mengasumsikan semua error berlaku pada endpoint publik atau tanpa ID.
+`UNAUTHORIZED` (401) dan `FORBIDDEN` (403) dipakai oleh guard autentikasi/otorisasi melalui `AppError` dan envelope `fail` dari `lib/api-response.ts`, berbentuk `{"success":false,"error":{"code":"UNAUTHORIZED|FORBIDDEN","message":"..."}}`. Per endpoint, kolom error di bawah mengacu pada contoh ini; 422 juga berlaku untuk validasi body, query, dan parameter. Error lain seperti 409 dan 500 dapat terjadi bila relevan. Jangan mengasumsikan semua error berlaku pada endpoint publik atau tanpa ID.
+
+## Health (#14)
+
+Status: **diimplementasikan**. Endpoint publik untuk pengecekan layanan dan koneksi database.
+
+| Method & path | Akses | Query / params | Body | Sukses contoh | Error relevan |
+|---|---|---|---|---|---|
+| GET `/api/health` | Publik | — | — | 200 `{"success":true,"data":{"status":"ok","database":"connected","timestamp":"2027-01-03T10:00:00.000Z"}}` | 500 |
 
 ## Autentikasi dan otorisasi (#16–#17)
 
@@ -60,7 +68,7 @@ Contoh respons sesi untuk login dan refresh:
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| POST `/api/auth/register` | Publik, jika registrasi diaktifkan/undangan sah | — | `{"name":"Ayu","email":"ayu@example.test","password":"<password>","invitationToken":"<token>"}` | 201 `{"success":true,"data":{"id":"cuser1","name":"Ayu","email":"ayu@example.test"}}` | 400, 403, 409, 422 |
+| POST `/api/auth/register` | **Placeholder — belum diimplementasikan** (route masih `export {}`) | — | `{"name":"Ayu","email":"ayu@example.test","password":"<password>","invitationToken":"<token>"}` | Rencana: 201 `{"success":true,"data":{"id":"cuser1","name":"Ayu","email":"ayu@example.test"}}` | — |
 | POST `/api/auth/login` | Publik | — | `{"email":"ayu@example.test","password":"<password>"}` | 200 respons sesi di atas | 400, 401, 422 |
 | POST `/api/auth/refresh` | Publik; refresh token valid dan belum dikonsumsi | — | `{"refreshToken":"<refresh-token>"}` | 200 respons sesi di atas dengan refresh token baru | 400, 401, 422 |
 | POST `/api/auth/logout` | Login; refresh token milik sendiri | — | `{"refreshToken":"<refresh-token>"}` | 200 `{"success":true,"data":{"loggedOut":true}}` | 400, 401, 403, 422 |
@@ -75,7 +83,7 @@ Aturan field #16:
 - `newPassword` 12–128 karakter dan wajib berbeda dari `currentPassword`. Password lama salah menghasilkan `401`. `400` dipakai bila akun belum memiliki password.
 - Logout bersifat idempotent untuk token milik sendiri yang sudah dicabut, tetapi refresh token milik pengguna lain menghasilkan `403`.
 
-Registrasi publik versus undangan wajib belum ditetapkan; endpoint register belum diimplementasikan pada #16.
+Registrasi publik versus undangan wajib belum ditetapkan; `POST /api/auth/register` dan route Auth.js catch-all belum diimplementasikan pada #16. Semua endpoint #16 yang tersedia memakai Bearer JSON dan menolak query/field asing.
 
 ## Dashboard (#18)
 
@@ -305,7 +313,7 @@ curl -i -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -
 
 ## Proyek (#22)
 
-`search` mencari nama; filter anggota dan status proyek harus dipastikan saat implementasi. Skema `Project` belum memiliki kolom status; jangan menganggap filter/status proyek tersedia sebelum disepakati. `slug` unik per pembuat sesuai skema, bukan global. Daftar dibatasi proyek yang dapat diakses.
+Status: **diimplementasikan**. `GET /api/projects` hanya mengembalikan proyek aktif (`deletedAt = null`) tempat pengguna menjadi anggota, mendukung `page`, `limit`, dan `search` (nama). Skema `Project` belum memiliki kolom status; filter status proyek tidak tersedia. `slug` unik per pembuat sesuai skema, bukan global. Proyek terhapus (soft delete) tidak dianggap ada dan detail/patch/delete mengembalikan `404` bagi pengguna yang tidak berhak karena proyek tidak ada. Semua body wajib `Content-Type: application/json` (`400` bila salah/JSON rusak); query/body/params asing ditolak `422`. `PATCH` hanya untuk OWNER/ADMIN dan `DELETE` hanya untuk OWNER.
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
@@ -318,7 +326,7 @@ curl -i -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -
 
 ## Task dan logbook (#23)
 
-Enum `status`: `TODO`, `IN_PROGRESS`, `REVIEW`, `DONE`, `BLOCKED`; `priority`: `LOW`, `MEDIUM`, `HIGH`, `URGENT`. Task memiliki satu `assigneeId` opsional; komentar berfungsi sebagai log progres. Semua endpoint memerlukan autentikasi dan keanggotaan pada proyek aktif (proyek dengan `deletedAt` tidak dianggap ada). `assigneeId` yang diisi wajib merupakan anggota proyek yang sama (`422` bila bukan). Semua body/query/params divalidasi Zod ketat; field asing ditolak `422`; body wajib `application/json` (`400` untuk Content-Type/JSON tidak valid).
+Status: **diimplementasikan**. Enum `status`: `TODO`, `IN_PROGRESS`, `REVIEW`, `DONE`, `BLOCKED`; `priority`: `LOW`, `MEDIUM`, `HIGH`, `URGENT`. Task memiliki satu `assigneeId` opsional; komentar berfungsi sebagai log progres. Semua endpoint memerlukan autentikasi dan keanggotaan pada proyek aktif (proyek dengan `deletedAt` tidak dianggap ada). `assigneeId` yang diisi wajib merupakan anggota proyek yang sama (`422` bila bukan). Semua body/query/params divalidasi Zod ketat; field asing ditolak `422`; body wajib `application/json` (`400` untuk Content-Type/JSON tidak valid).
 
 Aturan akses: anggota proyek dapat melihat task dan komentar serta membuat task/komentar. PATCH mengizinkan `OWNER`/`ADMIN` proyek atau pembuat/assignee task. DELETE mengizinkan `OWNER`/`ADMIN` proyek atau pembuat task. Saat status diubah menjadi `DONE`, `completedAt` diisi otomatis; status lain mengosongkannya. Path detail task tersedia baik bersarang (`/api/projects/{projectId}/tasks/{taskId}`) maupun alias datar (`/api/tasks/{taskId}`) dengan perilaku sama.
 
@@ -369,14 +377,14 @@ curl -X PATCH "$BASE_URL/api/notifications/read-all" -H "Authorization: Bearer $
 
 ## Tim dan anggota (#25)
 
-Role keanggotaan tim: `OWNER`, `ADMIN`, `MEMBER`. Hanya OWNER yang dapat menetapkan role OWNER atau menghapus anggota OWNER, dan OWNER terakhir tidak dapat dihapus. Undangan OWNER hanya dapat dibuat OWNER. Accept invitation membutuhkan akun dengan email yang sama persis (case-insensitive); undangan berlaku 7 hari dan token hanya dikirim kepada pihak yang mengundang melalui respons pembuatan undangan. Menonaktifkan akun global berbeda dari menghapus keanggotaan tim; endpoint ini tidak mengubah `User.status`. Tim bukan tenant.
+Status: **diimplementasikan**. Role keanggotaan tim: `OWNER`, `ADMIN`, `MEMBER`. Hanya OWNER yang dapat menetapkan role OWNER atau menghapus/menurunkan anggota OWNER, dan OWNER terakhir tidak dapat diturunkan atau dihapus (`400`) agar tim selalu memiliki OWNER. Undangan OWNER hanya dapat dibuat OWNER. Accept invitation membutuhkan akun dengan email yang sama (case-insensitive); undangan berlaku 7 hari, token dikembalikan sekali pada respons pembuatan undangan, dan undangan yang sudah diterima/kedaluwarsa menghasilkan `404`. Semua body wajib `Content-Type: application/json`; query/body/params asing ditolak `422`. Menonaktifkan akun global berbeda dari menghapus keanggotaan tim; endpoint ini tidak mengubah `User.status`. Tim bukan tenant.
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
 | GET `/api/teams` | Login; tim yang diikuti | `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cteam1","name":"Tim Internal","slug":"tim-internal"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
 | GET `/api/teams/{teamId}/members` | Tim | `teamId`, `page`, `limit`, `search` | — | 200 `{"success":true,"data":[{"userId":"cuser1","name":"Ayu","role":"OWNER"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
 | GET `/api/teams/{teamId}/members/{userId}` | Tim | `teamId`, `userId` | — | 200 `{"success":true,"data":{"userId":"cuser1","name":"Ayu","role":"OWNER"}}` | 401, 403, 404, 422 |
-| POST `/api/teams/{teamId}/invitations` | OWNER/ADMIN; hanya OWNER boleh mengundang OWNER | `teamId` | `{"email":"baru@example.test","role":"MEMBER"}` | 201 `{"success":true,"data":{"id":"cinvite1","email":"baru@example.test","role":"MEMBER","expiresAt":"2027-01-09T00:00:00.000Z"}}` | 400, 401, 403, 404, 409, 422 |
+| POST `/api/teams/{teamId}/invitations` | OWNER/ADMIN; hanya OWNER boleh mengundang OWNER | `teamId` | `{"email":"baru@example.test","role":"MEMBER"}` | 201 `{"success":true,"data":{"id":"cinvite1","email":"baru@example.test","role":"MEMBER","token":"<invitation-token>","expiresAt":"2027-01-09T00:00:00.000Z"}}` (`token` hanya dikembalikan sekali di respons ini) | 400, 401, 403, 404, 409, 422 |
 | POST `/api/team-invitations/accept` | Login; email sesuai undangan | — | `{"token":"<invitation-token>"}` | 200 `{"success":true,"data":{"teamId":"cteam1","role":"MEMBER"}}` | 400, 401, 403, 404, 422 |
 | PATCH `/api/teams/{teamId}/members/{userId}` | Tim admin; batas OWNER berlaku | `teamId`, `userId` | `{"role":"ADMIN"}` | 200 `{"success":true,"data":{"userId":"cuser2","role":"ADMIN"}}` | 400, 401, 403, 404, 422 |
 | DELETE `/api/teams/{teamId}/members/{userId}` | Tim admin; batas OWNER berlaku | `teamId`, `userId` | — | 200 `{"success":true,"data":{"removed":true}}` | 400, 401, 403, 404, 422 |
@@ -389,4 +397,4 @@ PRD juga menyebut nonaktifkan anggota. Karena `User.status` bersifat global dan 
 2. **Refresh token — diputuskan dan diimplementasikan pada #16:** refresh token Bearer disimpan sebagai hash SHA-256 pada model `RefreshToken`/tabel `refresh_tokens`, dikelompokkan per `familyId`, dirotasi pada setiap refresh, dan dicabut per family saat logout, pemakaian ulang, akun tidak aktif, atau ganti password. Masa berlaku mengikuti `JWT_REFRESH_EXPIRES_IN` (default `30d`). Migrasi `20270103000000_add_refresh_tokens` menambahkan tabel dan relasi cascade ke `User`. Rotasi/replay/logout diuji melalui integration test pada database test terpisah.
 3. **`sanitizeBigInt`:** helper saat ini mengubah `bigint` menjadi JavaScript `Number`, bukan string; angka di luar rentang integer aman berisiko kehilangan presisi. ID skema saat ini bertipe string, sedangkan `File.size` bertipe `BigInt`. Batas upload 10 MB aman untuk `Number`, sehingga `size` pada respons #21 diserialisasi sebagai number. Kontrak BigInt umum di luar batas upload masih perlu diputuskan sebelum menerima nilai besar.
 4. **Web dan Flutter:** #16 menggunakan envelope JSON proyek dan Bearer access/refresh token untuk kedua klien, dengan masa berlaku 15 menit/30 hari. Integrasi cookie/session Auth.js, strategi penyimpanan token di klien, dan CSRF bila cookie digunakan masih perlu diputuskan.
-5. **Kebijakan lain:** tentukan registrasi undangan, kepemilikan terakhir, cakupan anggota proyek yang berasal dari tim, status proyek yang belum ada pada skema, serta format dan urutan pagination pesan. Allowlist upload #21 sudah ditetapkan pada bagian File privat. Semua contoh endpoint usulan perlu diuji dan diperbarui saat tiket terkait dikerjakan.
+5. **Kebijakan lain:** registrasi undangan dan integrasi Auth.js catch-all masih placeholder; cakupan anggota proyek yang berasal dari tim belum diotomatiskan; status proyek belum ada pada skema; pagination memakai halaman (`page`/`limit`), bukan cursor. Allowlist upload #21 dan aturan OWNER terakhir sudah ditetapkan pada bagian terkait. Setiap perubahan endpoint wajib memperbarui `doc/API_CONTRACT.md` dan Postman collection `doc/niskala-api.postman_collection.json`.

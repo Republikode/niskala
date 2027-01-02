@@ -14,6 +14,7 @@ import {
 } from "./file-access";
 import { AppError } from "./errors";
 import { prisma } from "./prisma";
+import { assertNoQuery } from "./request-validation";
 import {
   deleteStoredFile,
   generateStorageName,
@@ -110,6 +111,7 @@ async function readMultipartUpload(request: Request): Promise<{
 
 export async function uploadFile(request: Request) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const { file, fields } = await readMultipartUpload(request);
   const validated = validateUploadedFile(file);
   const projectId = fields.projectId;
@@ -183,6 +185,7 @@ export async function listFiles(request: Request) {
 
 export async function getFileDetail(request: Request, fileId: string) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const file = await findFileForAccess(fileId);
   await authorizeFileView(user.id, file);
 
@@ -219,6 +222,7 @@ function contentDisposition(originalName: string): string {
 
 export async function downloadFile(request: Request, fileId: string) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const file = await findFileForAccess(fileId);
   await authorizeFileView(user.id, file);
 
@@ -240,6 +244,7 @@ export async function downloadFile(request: Request, fileId: string) {
 
 export async function deleteFile(request: Request, fileId: string) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const file = await findFileForAccess(fileId);
   await authorizeFileDelete(user.id, file);
 

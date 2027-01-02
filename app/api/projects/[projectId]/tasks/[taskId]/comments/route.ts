@@ -1,14 +1,31 @@
 import { requireAuth, requireMembership } from "@/lib/auth";
 import { created, ok } from "@/lib/api-response";
 import { AppError, handleApiError } from "@/lib/errors";
-import { parseJsonBody } from "@/lib/request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "@/lib/request-validation";
 import { prisma } from "@/lib/prisma";
-import { taskCommentSelect } from "@/lib/task-access";
+import {
+  requireActiveProject,
+  taskCommentSelect,
+} from "@/lib/task-access";
 import {
   commentsQuerySchema,
   createCommentSchema,
   projectTaskParamsSchema,
 } from "@/lib/validation/task";
+
+async function requireTaskInProject(projectId: string, taskId: string) {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, projectId, project: { deletedAt: null } },
+    select: { id: true },
+  });
+  if (!task) {
+    throw new AppError("NOT_FOUND", "Task tidak ditemukan", 404);
+  }
+  return task;
+}
 
 export async function GET(
   request: Request,
@@ -24,15 +41,9 @@ export async function GET(
     const query = commentsQuerySchema.parse(
       Object.fromEntries(new URL(request.url).searchParams)
     );
+    await requireActiveProject(projectId);
     await requireMembership(user.id, "project", projectId);
-
-    const task = await prisma.task.findFirst({
-      where: { id: taskId, projectId, project: { deletedAt: null } },
-      select: { id: true },
-    });
-    if (!task) {
-      throw new AppError("NOT_FOUND", "Task tidak ditemukan", 404);
-    }
+    await requireTaskInProject(projectId, taskId);
 
     const where = { taskId };
     const [comments, total] = await Promise.all([
@@ -68,15 +79,10 @@ export async function POST(
     const { projectId, taskId } = projectTaskParamsSchema.parse(
       await context.params
     );
+    assertNoQuery(request);
+    await requireActiveProject(projectId);
     await requireMembership(user.id, "project", projectId);
-
-    const task = await prisma.task.findFirst({
-      where: { id: taskId, projectId, project: { deletedAt: null } },
-      select: { id: true },
-    });
-    if (!task) {
-      throw new AppError("NOT_FOUND", "Task tidak ditemukan", 404);
-    }
+    const task = await requireTaskInProject(projectId, taskId);
 
     const body = await parseJsonBody(request, createCommentSchema);
     const comment = await prisma.taskComment.create({

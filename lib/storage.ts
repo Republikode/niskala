@@ -96,7 +96,7 @@ export function getUploadRoot(): string {
     throw new Error("UPLOAD_DIR wajib diisi");
   }
 
-  const root = path.resolve(process.cwd(), env.UPLOAD_DIR);
+  const root = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.UPLOAD_DIR);
   const publicDir = path.resolve(process.cwd(), "public");
   const rootForCompare = normalizeForCompare(root);
   const publicForCompare = normalizeForCompare(publicDir);

@@ -4,7 +4,10 @@ import { requireAuth, requireMembership } from "./auth";
 import { ok } from "./api-response";
 import { AppError } from "./errors";
 import { createNotification } from "./notifications";
-import { parseJsonBody } from "./request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "./request-validation";
 import { prisma } from "./prisma";
 import {
   assertAssigneeIsProjectMember,
@@ -45,6 +48,7 @@ export async function getTaskDetail(
   projectId?: string
 ) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const task = await findTaskForAccess(taskId, projectId);
   await requireMembership(user.id, "project", task.projectId);
 
@@ -66,6 +70,7 @@ export async function patchTask(
   projectId?: string
 ) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const task = await findTaskForAccess(taskId, projectId);
   const membership = await requireMembership(user.id, "project", task.projectId);
 
@@ -133,6 +138,7 @@ export async function removeTask(
   projectId?: string
 ) {
   const user = await requireAuth(request);
+  assertNoQuery(request);
   const task = await findTaskForAccess(taskId, projectId);
   const membership = await requireMembership(user.id, "project", task.projectId);
 

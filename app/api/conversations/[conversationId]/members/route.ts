@@ -3,7 +3,10 @@ import { created } from "@/lib/api-response";
 import { requireConversationMembership } from "@/lib/chat-access";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { parseJsonBody } from "@/lib/request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "@/lib/request-validation";
 import {
   addConversationMemberSchema,
   conversationIdParamsSchema,
@@ -18,6 +21,7 @@ export async function POST(
     const { conversationId } = conversationIdParamsSchema.parse(
       await context.params
     );
+    assertNoQuery(request);
     const { conversation, membership } = await requireConversationMembership(
       conversationId,
       user.id

@@ -11,8 +11,8 @@ import { updateProfileSchema } from "@/lib/validation/me";
 
 export async function GET(request: Request) {
   try {
-    assertNoQuery(request);
     const user = await requireAuth(request);
+    assertNoQuery(request);
 
     const response = ok(user);
     response.headers.set("Cache-Control", "no-store");
@@ -24,8 +24,8 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    assertNoQuery(request);
     const currentUser = await requireAuth(request);
+    assertNoQuery(request);
     const input = await parseJsonBody(request, updateProfileSchema);
 
     const user = await prisma.user.update({

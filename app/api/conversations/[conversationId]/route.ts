@@ -3,6 +3,7 @@ import { ok } from "@/lib/api-response";
 import { conversationDetailSelect } from "@/lib/chat-access";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { assertNoQuery } from "@/lib/request-validation";
 import { conversationIdParamsSchema } from "@/lib/validation/chat";
 
 export async function GET(
@@ -14,6 +15,7 @@ export async function GET(
     const { conversationId } = conversationIdParamsSchema.parse(
       await context.params
     );
+    assertNoQuery(request);
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },

@@ -8,7 +8,10 @@ import { handleApiError } from "@/lib/errors";
 import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { triggerMessageCreated } from "@/lib/pusher";
-import { parseJsonBody } from "@/lib/request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "@/lib/request-validation";
 import {
   chatPaginationQuerySchema,
   conversationIdParamsSchema,
@@ -62,6 +65,7 @@ export async function POST(
     const { conversationId } = conversationIdParamsSchema.parse(
       await context.params
     );
+    assertNoQuery(request);
 
     const { conversation } = await requireConversationMembership(
       conversationId,

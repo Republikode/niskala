@@ -4,7 +4,10 @@ import { requireAuth, requireMembership } from "@/lib/auth";
 import { created, ok } from "@/lib/api-response";
 import { handleApiError } from "@/lib/errors";
 import { createNotification } from "@/lib/notifications";
-import { parseJsonBody } from "@/lib/request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "@/lib/request-validation";
 import { prisma } from "@/lib/prisma";
 import {
   assertAssigneeIsProjectMember,
@@ -30,8 +33,8 @@ export async function GET(
     const query = projectTasksQuerySchema.parse(
       Object.fromEntries(new URL(request.url).searchParams)
     );
-    await requireMembership(user.id, "project", projectId);
     await requireActiveProject(projectId);
+    await requireMembership(user.id, "project", projectId);
 
     const where: Prisma.TaskWhereInput = {
       projectId,
@@ -80,8 +83,9 @@ export async function POST(
   try {
     const user = await requireAuth(request);
     const { projectId } = paramsSchema.parse(await context.params);
-    await requireMembership(user.id, "project", projectId);
+    assertNoQuery(request);
     await requireActiveProject(projectId);
+    await requireMembership(user.id, "project", projectId);
 
     const body = await parseJsonBody(request, createTaskSchema);
     await assertAssigneeIsProjectMember(projectId, body.assigneeId);

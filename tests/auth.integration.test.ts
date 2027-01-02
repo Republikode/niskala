@@ -6,6 +6,7 @@ import { GET as getMeRoute, PATCH as patchMeRoute } from "@/app/api/me/route";
 import { PATCH as changePasswordRoute } from "@/app/api/me/password/route";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { assertTestDatabase } from "./helpers/test-db";
 
 const integrationEnabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -74,10 +75,12 @@ async function login(email = PRIMARY_EMAIL, password = CURRENT_PASSWORD) {
 
 describe.skipIf(!integrationEnabled)("integrasi autentikasi", () => {
   beforeAll(async () => {
+    assertTestDatabase();
     passwordHash = await hashPassword(CURRENT_PASSWORD);
   });
 
   beforeEach(async () => {
+    assertTestDatabase();
     await prisma.user.deleteMany({
       where: { email: { in: TEST_EMAILS } },
     });

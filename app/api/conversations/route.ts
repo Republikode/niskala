@@ -4,7 +4,10 @@ import { created, ok } from "@/lib/api-response";
 import { conversationSelect } from "@/lib/chat-access";
 import { AppError, handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { parseJsonBody } from "@/lib/request-validation";
+import {
+  assertNoQuery,
+  parseJsonBody,
+} from "@/lib/request-validation";
 import {
   chatPaginationQuerySchema,
   createConversationSchema,
@@ -46,6 +49,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireAuth(request);
+    assertNoQuery(request);
     const body = await parseJsonBody(request, createConversationSchema);
 
     if (body.type === "DIRECT") {
