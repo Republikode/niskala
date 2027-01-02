@@ -6,6 +6,7 @@ import {
 } from "@/lib/chat-access";
 import { handleApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { triggerMessageCreated } from "@/lib/pusher";
 import { parseJsonBody } from "@/lib/request-validation";
 import {
   chatPaginationQuerySchema,
@@ -73,6 +74,15 @@ export async function POST(
       },
       select: messageSelect,
     });
+
+    try {
+      await triggerMessageCreated(conversationId, message);
+    } catch (error) {
+      console.warn(
+        "[pusher] Event pesan dilewati setelah pesan tersimpan.",
+        error instanceof Error ? error.message : "unknown error"
+      );
+    }
 
     return created(message);
   } catch (error) {

@@ -85,7 +85,7 @@ Registrasi publik versus undangan wajib belum ditetapkan; endpoint register belu
 
 ## Personal & group chat (#19)
 
-Status: **diimplementasikan** (REST). Integrasi real-time Pusher belum termasuk di tiket ini dan dikerjakan terpisah di #20.
+Status: **diimplementasikan** (REST). Event real-time `message.created` melalui Pusher dijelaskan pada bagian [#20](#real-time-pusher-20).
 
 Daftar hanya menampilkan percakapan milik pengguna. Akses detail/pesan mensyaratkan keanggotaan: percakapan tidak ada menghasilkan `404`, sedangkan pengguna yang bukan anggota menghasilkan `403`. Group admin (`ConversationMemberRole.ADMIN`) mengelola anggota grup; direct selalu beranggotakan dua pengguna. `page` dan `limit` mengikuti paginasi umum (default `page=1&limit=20`). Enum `type` percakapan: `DIRECT`, `GROUP`; jenis pesan yang diterima lewat API saat ini hanya `TEXT` (`IMAGE`, `FILE`, `SYSTEM` belum dibuka).
 
@@ -133,19 +133,86 @@ curl "$BASE_URL/api/conversations/cconv1/messages?page=1&limit=20" -H "Authoriza
 
 ## Real-time Pusher (#20)
 
-Usulan channel **private** `private-conversation-{conversationId}`, cluster **`ap1`**. Klien menghubungkan Pusher dan meminta otorisasi subscribe; server memverifikasi Bearer dan keanggotaan percakapan setiap kali sebelum menandatangani channel. Jangan gunakan channel publik untuk isi chat. Secret Pusher hanya di server melalui environment, tidak dalam respons atau klien. Format otorisasi berikut adalah pengecualian dari envelope JSON umum karena respons harus kompatibel dengan Pusher; perlu diverifikasi saat integrasi SDK.
+Status: **diimplementasikan**. Channel **private** `private-conversation-{conversationId}`, cluster default **`ap1`**. Klien menghubungkan Pusher dan meminta otorisasi subscribe melalui server; server memverifikasi Bearer dan keanggotaan percakapan setiap kali sebelum menandatangani channel. Jangan gunakan channel publik untuk isi chat. `PUSHER_SECRET` hanya ada di server; klien hanya memakai `NEXT_PUBLIC_PUSHER_KEY` dan `NEXT_PUBLIC_PUSHER_CLUSTER`.
+
+Konfigurasi server: `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET`, dan `PUSHER_CLUSTER` (`ap1`). Jika kredensial server belum lengkap, pengiriman pesan tetap tersimpan dan mengembalikan `201`; event real-time dilewati (*no-op*) dan endpoint auth mengembalikan `503`.
 
 | Method & path | Akses | Query / params | Request | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| POST `/api/pusher/auth` | Login dan anggota percakapan terkait | — | `application/x-www-form-urlencoded`: `socket_id=123.456&channel_name=private-conversation-cconv1` | 200 `{"auth":"<app-key>:<signature>"}` | 400, 401, 403, 404, 422 |
+| POST `/api/pusher/auth` | Login dan anggota percakapan terkait | — | `application/x-www-form-urlencoded` + header `Authorization: Bearer <token>`: `socket_id=123.456&channel_name=private-conversation-cconv1` | 200 `{"auth":"<app-key>:<signature>"}` | 400, 401, 403, 404, 422, 503 |
 
-Event usulan `message.created` pada channel tersebut, dikirim setelah pesan tersimpan:
+Aturan auth channel:
+- Content-Type selain `application/x-www-form-urlencoded` atau body tidak terbaca menghasilkan `400`; field hilang/tidak valid/asing/duplikat atau query apa pun menghasilkan `422`.
+- `socket_id` berformat `angka.angka`; `channel_name` wajib `private-conversation-{conversationId}` dengan ID 1–191 karakter (`A-Z`, `a-z`, `0-9`, `_`, `-`).
+- Percakapan tidak ditemukan menghasilkan `404`; pengguna yang bukan anggota menghasilkan `403`.
+- Respons sukses mengikuti format otorisasi Pusher dan **bukan** envelope `success/data` agar kompatibel dengan SDK. Respons error tetap memakai envelope error API standar.
+
+Event `message.created` dikirim ke channel `private-conversation-{conversationId}` setelah pesan berhasil disimpan. Payload event sama dengan `data` pada respons `POST /api/conversations/{conversationId}/messages`, dengan tanggal berformat ISO-8601:
 
 ```json
-{"id":"cmsg1","conversationId":"cconv1","senderId":"cuser1","type":"TEXT","content":"Halo","createdAt":"2027-01-02T10:00:00.000Z"}
+{
+  "id": "cmsg1",
+  "conversationId": "cconv1",
+  "senderId": "cuser1",
+  "type": "TEXT",
+  "content": "Halo",
+  "editedAt": null,
+  "deletedAt": null,
+  "createdAt": "2027-01-02T10:00:00.000Z",
+  "updatedAt": "2027-01-02T10:00:00.000Z"
+}
 ```
 
-Typing/presence opsional dan belum ditetapkan. Klien perlu mengambil ulang riwayat melalui REST setelah reconnect; event bukan pengganti penyimpanan pesan.
+### Web (`pusher-js`)
+
+Karena API memakai Bearer, gunakan authorizer kustom yang mengirim header `Authorization`:
+
+```ts
+const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
+  cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER ?? "ap1",
+  authorizer: (channel) => ({
+    authorize: (socketId, callback) => {
+      fetch(`${BASE_URL}/api/pusher/auth`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: new URLSearchParams({
+          socket_id: socketId,
+          channel_name: channel.name,
+        }),
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Otorisasi channel gagal");
+          callback(null, await response.json());
+        })
+        .catch((error) => callback(error, null));
+    },
+  }),
+});
+
+const channel = pusher.subscribe(`private-conversation-${conversationId}`);
+channel.bind("message.created", (message) => {
+  // message berbentuk sama dengan data pesan REST di atas.
+});
+```
+
+Contoh request auth dari Web/Flutter:
+
+```sh
+curl -X POST "$BASE_URL/api/pusher/auth" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode "socket_id=123.456" \
+  --data-urlencode "channel_name=private-conversation-cconv1"
+```
+
+### Flutter
+
+Konfigurasikan klien Pusher Channels dengan endpoint auth `POST {BASE_URL}/api/pusher/auth`, cluster `ap1`, dan header `Authorization: Bearer <accessToken>`. Saat event `message.created` diterima pada `private-conversation-{conversationId}`, parse payload JSON di atas: `createdAt`/`updatedAt`/`editedAt`/`deletedAt` adalah string ISO-8601 atau `null`, `senderId` dapat `null` untuk pesan sistem di masa depan, dan `type` saat ini `TEXT`.
+
+Klien perlu mengambil ulang riwayat melalui REST setelah reconnect; event bersifat best-effort dan bukan pengganti penyimpanan pesan. Typing/presence opsional dan belum ditetapkan.
 
 ## File privat (#21)
 

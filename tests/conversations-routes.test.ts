@@ -15,10 +15,15 @@ const mocks = vi.hoisted(() => ({
   messageFindMany: vi.fn(),
   messageCount: vi.fn(),
   messageCreate: vi.fn(),
+  triggerMessageCreated: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   requireAuth: mocks.requireAuth,
+}));
+
+vi.mock("@/lib/pusher", () => ({
+  triggerMessageCreated: mocks.triggerMessageCreated,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -135,6 +140,7 @@ beforeEach(() => {
   mocks.userFindMany.mockResolvedValue([{ id: "user-2" }]);
   mocks.messageFindMany.mockResolvedValue([]);
   mocks.messageCount.mockResolvedValue(0);
+  mocks.triggerMessageCreated.mockResolvedValue(true);
 });
 
 describe("conversation routes", () => {
@@ -553,6 +559,20 @@ describe("conversation routes", () => {
         },
       })
     );
+    expect(mocks.triggerMessageCreated).toHaveBeenCalledWith(
+      "conv-1",
+      expect.objectContaining({
+        id: "msg-1",
+        conversationId: "conv-1",
+        senderId: activeUser.id,
+        type: "TEXT",
+        content: "Halo",
+        editedAt: null,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
   });
 
   it("menolak tipe pesan selain TEXT dengan 422", async () => {
@@ -591,5 +611,37 @@ describe("conversation routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.messageCreate).not.toHaveBeenCalled();
+    expect(mocks.triggerMessageCreated).not.toHaveBeenCalled();
+  });
+
+  it("tetap menyimpan pesan saat event Pusher gagal dipicu", async () => {
+    mocks.conversationFindUnique.mockResolvedValueOnce({
+      id: "conv-1",
+      type: "GROUP",
+      members: [{ userId: activeUser.id, role: "MEMBER" }],
+    });
+    mocks.messageCreate.mockResolvedValueOnce({
+      id: "msg-1",
+      conversationId: "conv-1",
+      senderId: activeUser.id,
+      type: "TEXT",
+      content: "Halo",
+      editedAt: null,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    mocks.triggerMessageCreated.mockRejectedValueOnce(new Error("Pusher down"));
+
+    const response = await sendMessagePOST(
+      jsonRequest(`${BASE_URL}/conv-1/messages`, {
+        type: "TEXT",
+        content: "Halo",
+      }),
+      conversationParams("conv-1")
+    );
+
+    expect(response.status).toBe(201);
+    expect(mocks.messageCreate).toHaveBeenCalledTimes(1);
   });
 });
