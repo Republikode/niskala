@@ -85,17 +85,51 @@ Registrasi publik versus undangan wajib belum ditetapkan; endpoint register belu
 
 ## Personal & group chat (#19)
 
-Daftar hanya menampilkan percakapan milik pengguna. Akses detail/pesan mensyaratkan keanggotaan. Group admin mengelola anggota grup; direct beranggotakan dua pengguna. `page` dan `limit` mengikuti usulan paginasi umum. Enum `type` percakapan: `DIRECT`, `GROUP`; jenis pesan: `TEXT`, `IMAGE`, `FILE`, `SYSTEM` (pesan `SYSTEM` hanya untuk server).
+Status: **diimplementasikan** (REST). Integrasi real-time Pusher belum termasuk di tiket ini dan dikerjakan terpisah di #20.
+
+Daftar hanya menampilkan percakapan milik pengguna. Akses detail/pesan mensyaratkan keanggotaan: percakapan tidak ada menghasilkan `404`, sedangkan pengguna yang bukan anggota menghasilkan `403`. Group admin (`ConversationMemberRole.ADMIN`) mengelola anggota grup; direct selalu beranggotakan dua pengguna. `page` dan `limit` mengikuti paginasi umum (default `page=1&limit=20`). Enum `type` percakapan: `DIRECT`, `GROUP`; jenis pesan yang diterima lewat API saat ini hanya `TEXT` (`IMAGE`, `FILE`, `SYSTEM` belum dibuka).
+
+Aturan validasi dan perilaku:
+- Semua body wajib `Content-Type: application/json` (`400` bila tidak sesuai/JSON rusak); seluruh field asing pada body, query, maupun params ditolak `422`.
+- **Direct:** body `{"type":"DIRECT","userId":"cuser2"}` atau `{"type":"DIRECT","memberIds":["cuser2"]}` (tepat satu ID selain pembuat). Pembuat dan target otomatis menjadi anggota `MEMBER`. Jika pasangan yang sama sudah memiliki room direct, endpoint mengembalikan room yang sudah ada dengan status `200` (tanpa membuat duplikat); room baru menghasilkan `201`. Direct dengan diri sendiri atau ID tidak ditemukan menghasilkan `400`/`404`.
+- **Group:** body `{"type":"GROUP","name":"Tim","description":"opsional","memberIds":["cuser2"]}`. `name` 1–100 karakter, `description` opsional maks. 10000 karakter, `memberIds` wajib 1–100 ID unik selain pembuat (jika pembuat ikut dikirim, diabaikan). Pembuat otomatis anggota `ADMIN`, anggota lain `MEMBER`. Minimal harus ada satu anggota lain (`400`) dan semua ID pengguna harus ada (`404`).
+- **Tambah anggota:** hanya untuk percakapan `GROUP` dan hanya `ADMIN` grup (`403` untuk anggota biasa, `400` untuk direct). Pengguna yang sudah menjadi anggota menghasilkan `409`; pengguna tidak ditemukan `404`.
+- **Hapus anggota:** hanya untuk percakapan `GROUP`. `ADMIN` dapat menghapus anggota lain; setiap anggota dapat keluar sendiri. `ADMIN` terakhir tidak dapat dihapus/keluar (`400`) agar grup selalu memiliki admin. Direct chat tidak dapat diubah anggotanya (`400`).
+- **Pesan:** body `{"type":"TEXT","content":"Halo"}`; `type` boleh dihilangkan dan default `TEXT`, sedangkan tipe lain ditolak `422`. `content` di-trim, 1–10000 karakter. Riwayat pesan diurutkan terbaru lebih dulu (`createdAt desc`) dengan paginasi halaman.
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| GET `/api/conversations` | Login | `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cconv1","type":"GROUP","name":"Tim"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
-| POST `/api/conversations` | Login | — | `{"type":"GROUP","name":"Tim","memberIds":["cuser2"]}` | 201 `{"success":true,"data":{"id":"cconv1","type":"GROUP","name":"Tim"}}` | 400, 401, 403, 404, 422 |
-| GET `/api/conversations/{conversationId}` | Anggota chat | `conversationId` | — | 200 `{"success":true,"data":{"id":"cconv1","type":"GROUP","members":[{"userId":"cuser1","role":"ADMIN"}]}}` | 401, 403, 404, 422 |
-| POST `/api/conversations/{conversationId}/members` | Chat admin | `conversationId` | `{"userId":"cuser2"}` | 201 `{"success":true,"data":{"userId":"cuser2","role":"MEMBER"}}` | 400, 401, 403, 404, 409, 422 |
-| DELETE `/api/conversations/{conversationId}/members/{userId}` | Chat admin; aturan keluar sendiri perlu disepakati | `conversationId`, `userId` | — | 200 `{"success":true,"data":{"removed":true}}` | 400, 401, 403, 404, 422 |
-| GET `/api/conversations/{conversationId}/messages` | Anggota chat | `conversationId`, `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cmsg1","content":"Halo","type":"TEXT","senderId":"cuser1","createdAt":"2027-01-02T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
-| POST `/api/conversations/{conversationId}/messages` | Anggota chat | `conversationId` | `{"type":"TEXT","content":"Halo"}` | 201 `{"success":true,"data":{"id":"cmsg1","conversationId":"cconv1","senderId":"cuser1","type":"TEXT","content":"Halo","createdAt":"2027-01-02T10:00:00.000Z"}}` | 400, 401, 403, 404, 422 |
+| GET `/api/conversations` | Login; hanya percakapan yang diikuti | `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cconv1","type":"GROUP","name":"Tim","image":null,"description":null,"createdById":"cuser1","createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
+| POST `/api/conversations` | Login | — | `{"type":"GROUP","name":"Tim","memberIds":["cuser2"]}` atau `{"type":"DIRECT","userId":"cuser2"}` | 201 `{"success":true,"data":{"id":"cconv1","type":"GROUP","name":"Tim"}}`; `200` room direct yang sudah ada | 400, 401, 404, 409, 422 |
+| GET `/api/conversations/{conversationId}` | Anggota chat | `conversationId` | — | 200 `{"success":true,"data":{"id":"cconv1","type":"GROUP","name":"Tim","members":[{"userId":"cuser1","role":"ADMIN","joinedAt":"2027-01-03T10:00:00.000Z","lastReadAt":null}]}}` | 401, 403, 404, 422 |
+| POST `/api/conversations/{conversationId}/members` | Chat admin (GROUP) | `conversationId` | `{"userId":"cuser2"}` | 201 `{"success":true,"data":{"userId":"cuser2","role":"MEMBER"}}` | 400, 401, 403, 404, 409, 422 |
+| DELETE `/api/conversations/{conversationId}/members/{userId}` | Chat admin atau keluar sendiri (GROUP) | `conversationId`, `userId` | — | 200 `{"success":true,"data":{"removed":true}}` | 400, 401, 403, 404, 422 |
+| GET `/api/conversations/{conversationId}/messages` | Anggota chat | `conversationId`, `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cmsg1","conversationId":"cconv1","senderId":"cuser1","type":"TEXT","content":"Halo","editedAt":null,"deletedAt":null,"createdAt":"2027-01-02T10:00:00.000Z","updatedAt":"2027-01-02T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
+| POST `/api/conversations/{conversationId}/messages` | Anggota chat | `conversationId` | `{"type":"TEXT","content":"Halo"}` | 201 `{"success":true,"data":{"id":"cmsg1","conversationId":"cconv1","senderId":"cuser1","type":"TEXT","content":"Halo","editedAt":null,"deletedAt":null,"createdAt":"2027-01-02T10:00:00.000Z","updatedAt":"2027-01-02T10:00:00.000Z"}}` | 400, 401, 403, 404, 422 |
+
+Contoh uji:
+
+```sh
+# Daftar room milik pengguna
+curl "$BASE_URL/api/conversations?page=1&limit=20" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Direct chat (idempotent untuk pasangan yang sama)
+curl -X POST "$BASE_URL/api/conversations" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{"type":"DIRECT","userId":"cuser2"}'
+
+# Group chat
+curl -X POST "$BASE_URL/api/conversations" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{"type":"GROUP","name":"Tim","memberIds":["cuser2","cuser3"]}'
+
+# Detail room dan anggota
+curl "$BASE_URL/api/conversations/cconv1" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Tambah dan hapus anggota grup (admin)
+curl -X POST "$BASE_URL/api/conversations/cconv1/members" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{"userId":"cuser3"}'
+curl -X DELETE "$BASE_URL/api/conversations/cconv1/members/cuser3" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Kirim pesan dan ambil riwayat
+curl -X POST "$BASE_URL/api/conversations/cconv1/messages" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{"type":"TEXT","content":"Halo"}'
+curl "$BASE_URL/api/conversations/cconv1/messages?page=1&limit=20" -H "Authorization: Bearer $ACCESS_TOKEN"
+```
 
 ## Real-time Pusher (#20)
 
