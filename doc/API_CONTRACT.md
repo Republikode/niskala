@@ -137,12 +137,12 @@ curl "$BASE_URL/api/files/cfile1/download" -H "Authorization: Bearer $ACCESS_TOK
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| GET `/api/projects` | Login | `page`, `limit`, `search` | — | 200 `{"success":true,"data":[{"id":"cproject1","name":"Niskala","slug":"niskala"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
-| POST `/api/projects` | Login; pembatasan pembuatan perlu disepakati | — | `{"name":"Niskala","slug":"niskala","description":"Proyek internal"}` | 201 `{"success":true,"data":{"id":"cproject1","name":"Niskala","slug":"niskala"}}` | 400, 401, 403, 409, 422 |
-| GET `/api/projects/{projectId}` | Proyek | `projectId` | — | 200 `{"success":true,"data":{"id":"cproject1","name":"Niskala","slug":"niskala","description":"Proyek internal"}}` | 401, 403, 404, 422 |
-| PATCH `/api/projects/{projectId}` | Proyek admin | `projectId` | `{"name":"Niskala Baru"}` | 200 `{"success":true,"data":{"id":"cproject1","name":"Niskala Baru"}}` | 400, 401, 403, 404, 409, 422 |
-| DELETE `/api/projects/{projectId}` | Proyek OWNER | `projectId` | — | 200 `{"success":true,"data":{"deleted":true}}` | 400, 401, 403, 404, 422 |
-| GET `/api/projects/{projectId}/members` | Proyek | `projectId`, `page`, `limit` | — | 200 `{"success":true,"data":[{"userId":"cuser1","role":"OWNER"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
+| GET `/api/projects` | Login; hanya proyek tempat user menjadi anggota | `page`, `limit`, `search` (nama) | — | 200 `{"success":true,"data":[{"id":"cproject1","name":"Niskala","slug":"niskala","description":null,"createdById":"cuser1","createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
+| POST `/api/projects` | Login; pembuat otomatis menjadi OWNER | — | `{"name":"Niskala","slug":"niskala","description":"Proyek internal"}` | 201 `{"success":true,"data":{"id":"cproject1","name":"Niskala","slug":"niskala","description":"Proyek internal","createdById":"cuser1","createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}}` | 401, 409, 422 |
+| GET `/api/projects/{projectId}` | Anggota proyek | `projectId` | — | 200 `{"success":true,"data":{"id":"cproject1","name":"Niskala","slug":"niskala","description":"Proyek internal","createdById":"cuser1","createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}}` | 401, 403, 404, 422 |
+| PATCH `/api/projects/{projectId}` | OWNER/ADMIN proyek | `projectId` | `{"name":"Niskala Baru"}` | 200 `{"success":true,"data":{"id":"cproject1","name":"Niskala Baru","slug":"niskala","description":"Proyek internal","createdById":"cuser1","createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}}` | 401, 403, 404, 409, 422 |
+| DELETE `/api/projects/{projectId}` | OWNER proyek; soft delete (`deletedAt`) | `projectId` | — | 200 `{"success":true,"data":{"deleted":true}}` | 401, 403, 404, 422 |
+| GET `/api/projects/{projectId}/members` | Anggota proyek | `projectId`, `page`, `limit` | — | 200 `{"success":true,"data":[{"userId":"cuser1","name":"Ayu","username":"ayu","image":null,"role":"OWNER","joinedAt":"2027-01-03T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
 
 ## Task dan logbook (#23)
 
