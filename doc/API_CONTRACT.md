@@ -115,20 +115,70 @@ Typing/presence opsional dan belum ditetapkan. Klien perlu mengambil ulang riway
 
 ## File privat (#21)
 
-Maksimum **10 MB (10 × 1024 × 1024 byte)** per file sebagai usulan interpretasi batas PRD. Upload `multipart/form-data` memakai field file `file`; field opsional `projectId` dan `visibility` (`PRIVATE` atau `PROJECT`). `PROJECT` membutuhkan proyek dan otorisasi terkait. Server memvalidasi ukuran, allowlist MIME **dan** ekstensi, isi file bila memungkinkan, serta hak akses; daftar tipe yang diizinkan masih perlu disepakati. Nama penyimpanan dihasilkan aman (UUID), bukan nama dari pengguna. Simpan di `./storage/uploads`, di luar `public/`; cegah path traversal dan jangan bocorkan path fisik. File privat hanya untuk pemilik; file proyek untuk pengguna yang berhak pada proyek, sesuai kebijakan final.
+Status: **diimplementasikan**. Maksimum **10 MB (10 × 1024 × 1024 byte)**, mengikuti `MAX_FILE_SIZE_MB` (default `10`). File disimpan di `UPLOAD_DIR` (default `./storage/uploads`), di luar `public/`, dengan nama `UUID + ekstensi`. `storagePath` tidak pernah dikembalikan API. Semua endpoint memakai Bearer access token dan cek kepemilikan/keanggotaan.
+
+Upload `multipart/form-data` memakai field `file`; field opsional `projectId` dan `visibility` (`PRIVATE` atau `PROJECT`). Aturan:
+
+- Tanpa `projectId`, default `PRIVATE`; dengan `projectId`, default `PROJECT`.
+- `visibility=PROJECT` wajib disertai `projectId`; jika tidak, `422`.
+- Setiap `projectId` harus proyek aktif dan user wajib anggotanya (`404` bila proyek tidak ada/terhapus, `403` bila bukan anggota).
+- `PRIVATE` + `projectId` diperbolehkan, tetapi file tetap hanya dapat diakses pemilik.
+- `name` dan `originalName` disanitasi dari path/karakter kontrol; nama fisik selalu UUID.
+- File kosong, nama >255 karakter, field asing, atau field duplikat ditolak `422`.
+- File >10 MB ditolak `413` `FILE_TOO_LARGE`.
+- MIME dan ekstensi wajib cocok. MIME dinormalisasi (case-insensitive, parameter `charset` diabaikan); `application/octet-stream` dan tipe di luar allowlist ditolak `422`.
+
+Allowlist tipe file:
+
+| Ekstensi | MIME yang diterima |
+|---|---|
+| `.pdf` | `application/pdf` |
+| `.jpg`, `.jpeg` | `image/jpeg`, `image/jpg` |
+| `.png` | `image/png` |
+| `.gif` | `image/gif` |
+| `.webp` | `image/webp` |
+| `.txt` | `text/plain` |
+| `.csv` | `text/csv`, `application/csv`, `text/plain` |
+| `.md` | `text/markdown`, `text/x-markdown`, `text/plain` |
+| `.docx` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
+| `.xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+| `.pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` |
+
+Ekstensi berbahaya seperti `.exe`, `.sh`, `.php`, `.js`, `.html`, `.svg`, `.bat`, `.cmd`, `.ps1`, `.jar`, dan `.msi` tidak termasuk allowlist dan ditolak `422`. Validasi ini berbasis ekstensi + MIME, bukan magic-byte/antivirus; download selalu dipaksa attachment dan `X-Content-Type-Options: nosniff`.
 
 | Method & path | Akses | Query / params | Request | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| POST `/api/files` | Login; anggota proyek bila terkait | — | multipart: `file=@laporan.pdf`, `projectId=cproject1`, `visibility=PROJECT` | 201 `{"success":true,"data":{"id":"cfile1","originalName":"laporan.pdf","mimeType":"application/pdf","size":1024,"visibility":"PROJECT","projectId":"cproject1"}}` | 400, 401, 403, 404, 413, 422 |
-| GET `/api/files` | Login; hanya file berhak | `page`, `limit`, `projectId` opsional | — | 200 `{"success":true,"data":[{"id":"cfile1","originalName":"laporan.pdf","size":1024}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
-| GET `/api/files/{fileId}/download` | Pemilik atau anggota proyek yang berhak | `fileId` | — | 200 body **biner**, `Content-Type` sesuai MIME tervalidasi, `Content-Disposition: attachment`; bukan envelope JSON | 401, 403, 404, 422 |
-| DELETE `/api/files/{fileId}` | Pemilik atau admin proyek yang berhak | `fileId` | — | 200 `{"success":true,"data":{"deleted":true}}` | 400, 401, 403, 404, 422 |
+| POST `/api/files` | Login; anggota proyek bila `projectId` diisi | — | multipart: `file=@laporan.pdf`, `projectId=cproject1`, `visibility=PROJECT` | 201 `{"success":true,"data":{"id":"cfile1","name":"laporan.pdf","originalName":"laporan.pdf","mimeType":"application/pdf","size":1024,"visibility":"PROJECT","ownerId":"cuser1","projectId":"cproject1","folderId":null,"createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}}` | 400, 401, 403, 404, 413, 422 |
+| GET `/api/files` | Login; hanya file milik sendiri atau file `PROJECT` di proyek aktif yang diikuti | `page` (default 1), `limit` (1–100, default 20), `projectId` opsional | — | 200 `{"success":true,"data":[{"id":"cfile1","name":"laporan.pdf","originalName":"laporan.pdf","mimeType":"application/pdf","size":1024,"visibility":"PROJECT","ownerId":"cuser1","projectId":"cproject1"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
+| GET `/api/files/{fileId}` | Pemilik atau anggota proyek yang berhak | `fileId` | — | 200 `{"success":true,"data":{"id":"cfile1","name":"laporan.pdf","originalName":"laporan.pdf","mimeType":"application/pdf","size":1024,"visibility":"PROJECT","ownerId":"cuser1","projectId":"cproject1","folderId":null,"createdAt":"2027-01-03T10:00:00.000Z","updatedAt":"2027-01-03T10:00:00.000Z"}}` | 401, 403, 404, 422 |
+| GET `/api/files/{fileId}/download` | Pemilik atau anggota proyek yang berhak | `fileId` | — | 200 body **biner**, `Content-Type` sesuai MIME tervalidasi, `Content-Length` dari file fisik, `Content-Disposition: attachment`; bukan envelope JSON | 401, 403, 404, 422 |
+| DELETE `/api/files/{fileId}` | Pemilik atau `OWNER`/`ADMIN` proyek yang berhak | `fileId` | — | 200 `{"success":true,"data":{"deleted":true}}` | 400, 401, 403, 404, 422 |
 
-Contoh uji setelah endpoint diimplementasikan:
+File `PROJECT` dapat diakses semua anggota proyek aktif. File `PRIVATE` hanya pemilik, walaupun memiliki `projectId`. Penghapusan menghapus file fisik lebih dulu (ENOENT diabaikan), lalu record DB; jika file fisik tidak ada, record tetap dapat dihapus.
+
+Contoh uji:
 
 ```sh
+# Upload privat
+curl -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@laporan.pdf"
+
+# Upload ke proyek
 curl -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@laporan.pdf" -F "projectId=cproject1" -F "visibility=PROJECT"
+
+# Daftar dan metadata
+curl "$BASE_URL/api/files?page=1&limit=20" -H "Authorization: Bearer $ACCESS_TOKEN"
+curl "$BASE_URL/api/files/cfile1" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Download dan hapus
 curl "$BASE_URL/api/files/cfile1/download" -H "Authorization: Bearer $ACCESS_TOKEN" -o laporan.pdf
+curl -X DELETE "$BASE_URL/api/files/cfile1" -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Uji batas ukuran (11 MB) dan tipe berbahaya:
+
+```sh
+curl -i -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@besar.pdf;type=application/pdf"
+curl -i -X POST "$BASE_URL/api/files" -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@script.sh;type=text/x-shellscript"
 ```
 
 ## Proyek (#22)
@@ -193,6 +243,6 @@ PRD juga menyebut nonaktifkan anggota. Karena `User.status` bersifat global dan 
 
 1. **Role global vs keanggotaan:** PRD menyebut Admin/Lead dan Member secara global, tetapi `User` tidak memiliki role global. `TeamRole` dan `ProjectRole` (`OWNER`, `ADMIN`, `MEMBER`) berlaku dalam masing-masing keanggotaan; `ConversationMemberRole` berbeda lagi. Representasi admin global, aturan lintas resource, hak assignee, dan apakah Viewer diperlukan ditunda ke #17. Jangan menyamakan admin satu tim dengan admin seluruh aplikasi.
 2. **Refresh token — diputuskan dan diimplementasikan pada #16:** refresh token Bearer disimpan sebagai hash SHA-256 pada model `RefreshToken`/tabel `refresh_tokens`, dikelompokkan per `familyId`, dirotasi pada setiap refresh, dan dicabut per family saat logout, pemakaian ulang, akun tidak aktif, atau ganti password. Masa berlaku mengikuti `JWT_REFRESH_EXPIRES_IN` (default `30d`). Migrasi `20270103000000_add_refresh_tokens` menambahkan tabel dan relasi cascade ke `User`. Rotasi/replay/logout diuji melalui integration test pada database test terpisah.
-3. **`sanitizeBigInt`:** helper saat ini mengubah `bigint` menjadi JavaScript `Number`, bukan string; angka di luar rentang integer aman berisiko kehilangan presisi. ID skema saat ini bertipe string, sedangkan `File.size` bertipe `BigInt`. Batas upload yang diusulkan aman untuk `Number`, tetapi kontrak BigInt umum perlu diputuskan sebelum menerima nilai besar; jangan menjanjikan serialisasi string yang belum diimplementasikan.
+3. **`sanitizeBigInt`:** helper saat ini mengubah `bigint` menjadi JavaScript `Number`, bukan string; angka di luar rentang integer aman berisiko kehilangan presisi. ID skema saat ini bertipe string, sedangkan `File.size` bertipe `BigInt`. Batas upload 10 MB aman untuk `Number`, sehingga `size` pada respons #21 diserialisasi sebagai number. Kontrak BigInt umum di luar batas upload masih perlu diputuskan sebelum menerima nilai besar.
 4. **Web dan Flutter:** #16 menggunakan envelope JSON proyek dan Bearer access/refresh token untuk kedua klien, dengan masa berlaku 15 menit/30 hari. Integrasi cookie/session Auth.js, strategi penyimpanan token di klien, dan CSRF bila cookie digunakan masih perlu diputuskan.
-5. **Kebijakan lain:** tentukan registrasi undangan, kepemilikan terakhir, allowlist upload, cakupan anggota proyek yang berasal dari tim, status proyek yang belum ada pada skema, serta format dan urutan pagination pesan. Semua contoh endpoint usulan perlu diuji dan diperbarui saat tiket terkait dikerjakan.
+5. **Kebijakan lain:** tentukan registrasi undangan, kepemilikan terakhir, cakupan anggota proyek yang berasal dari tim, status proyek yang belum ada pada skema, serta format dan urutan pagination pesan. Allowlist upload #21 sudah ditetapkan pada bagian File privat. Semua contoh endpoint usulan perlu diuji dan diperbarui saat tiket terkait dikerjakan.
