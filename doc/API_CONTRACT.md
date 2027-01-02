@@ -40,7 +40,7 @@ Format error:
 | 413 | `{"success":false,"error":{"code":"FILE_TOO_LARGE","message":"Ukuran file melebihi batas"}}` | File melebihi 10 MB; kode usulan |
 | 422 | Contoh `VALIDATION_ERROR` di atas | Validasi Zod gagal |
 
-Kode `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, dan `FILE_TOO_LARGE` adalah usulan. Per endpoint, kolom error di bawah mengacu pada contoh ini; 422 juga berlaku untuk validasi body, query, dan parameter. Error lain seperti 409 dan 500 dapat terjadi bila relevan. Jangan mengasumsikan semua error berlaku pada endpoint publik atau tanpa ID.
+Kode `BAD_REQUEST` dan `FILE_TOO_LARGE` adalah usulan. `UNAUTHORIZED` (401) dan `FORBIDDEN` (403) dipakai oleh guard autentikasi/otorisasi melalui `AppError` dan envelope `fail` dari `lib/api-response.ts`, berbentuk `{"success":false,"error":{"code":"UNAUTHORIZED|FORBIDDEN","message":"..."}}`. Per endpoint, kolom error di bawah mengacu pada contoh ini; 422 juga berlaku untuk validasi body, query, dan parameter. Error lain seperti 409 dan 500 dapat terjadi bila relevan. Jangan mengasumsikan semua error berlaku pada endpoint publik atau tanpa ID.
 
 ## Autentikasi dan otorisasi (#16–#17)
 
@@ -50,7 +50,7 @@ Refresh token disimpan sebagai hash SHA-256 pada tabel `refresh_tokens` (model `
 
 Untuk #16, Web dan Flutter sama-sama memakai Bearer JSON. Integrasi cookie/session Auth.js dan perlindungan CSRF untuk alur cookie belum diterapkan dan masih perlu diputuskan. Semua endpoint #16 di bawah menolak parameter query maupun field body yang tidak dikenal. Body wajib memakai `Content-Type: application/json`; body JSON rusak menghasilkan `400`, sedangkan validasi Zod menghasilkan `422`.
 
-Singkatan akses pada tabel: **Publik** = tanpa access token; **Login** = pengguna aktif terautentikasi; **Sendiri** = hanya pengguna/resource miliknya; **Tim** / **Proyek** = anggota yang bersangkutan; **Tim admin** = OWNER/ADMIN tim; **Proyek admin** = OWNER/ADMIN proyek; **Chat admin** = ADMIN percakapan grup. `ADMIN` global pada PRD belum ada dalam skema dan penambahannya ditunda ke #17; role tim/proyek tidak boleh dianggap sebagai admin global. Semua aturan role lain di tabel adalah usulan, bukan guard yang telah terverifikasi.
+Singkatan akses pada tabel: **Publik** = tanpa access token; **Login** = pengguna aktif terautentikasi; **Sendiri** = hanya pengguna/resource miliknya; **Tim** / **Proyek** = anggota yang bersangkutan; **Tim admin** = OWNER/ADMIN tim; **Proyek admin** = OWNER/ADMIN proyek; **Chat admin** = ADMIN percakapan grup. Keputusan #17: tidak ada role global di `User`; `TeamMember.role`, `ProjectMember.role`, dan `ConversationMemberRole` hanya berlaku pada scope masing-masing. Karena kebijakan penetapan admin global belum ditentukan, role tim/proyek tidak memberikan akses admin global dan pemeriksaan role global harus gagal tertutup sampai role global dimodelkan. Guard reusable `requireAuth` mengembalikan 401; `requireRole` dan `requireMembership` mengembalikan 403 bila hak yang diminta tidak dimiliki.
 
 Contoh respons sesi untuk login dan refresh:
 
