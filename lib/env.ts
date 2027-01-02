@@ -7,8 +7,14 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL wajib diisi"),
 
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET minimal 32 karakter"),
-  JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
-  JWT_REFRESH_EXPIRES_IN: z.string().default("30d"),
+  JWT_ACCESS_EXPIRES_IN: z
+    .string()
+    .regex(/^\d+[smhd]$/, "JWT_ACCESS_EXPIRES_IN harus berupa durasi, mis. 15m")
+    .default("15m"),
+  JWT_REFRESH_EXPIRES_IN: z
+    .string()
+    .regex(/^\d+[smhd]$/, "JWT_REFRESH_EXPIRES_IN harus berupa durasi, mis. 30d")
+    .default("30d"),
 
   STORAGE_DRIVER: z.enum(["local", "s3", "r2"]).default("local"),
   UPLOAD_DIR: z.string().default("./storage/uploads"),

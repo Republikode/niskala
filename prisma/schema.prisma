@@ -99,6 +99,7 @@ model User {
   // Authentication relations
   accounts                Account[]
   sessions                Session[]
+  refreshTokens           RefreshToken[]
   teamMemberships         TeamMember[]
   createdProjects         Project[]
   projectMemberships      ProjectMember[]
@@ -117,6 +118,24 @@ model User {
   sentProjectInvitations  ProjectInvitation[]  @relation("ProjectInvitationSender")
 
   @@map("users")
+}
+
+model RefreshToken {
+  id        String @id @default(cuid()) @db.VarChar(191)
+  userId    String @db.VarChar(191)
+  tokenHash String @unique @db.VarChar(64)
+  familyId  String @db.VarChar(191)
+
+  expiresAt DateTime  @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  revokedAt DateTime? @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model TeamMember {
