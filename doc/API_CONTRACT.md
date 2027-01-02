@@ -171,14 +171,14 @@ Notifikasi dibuat server dari aksi yang relevan, termasuk penugasan task dan pes
 
 ## Tim dan anggota (#25)
 
-Role keanggotaan tim: `OWNER`, `ADMIN`, `MEMBER`. Usulan: hanya OWNER yang dapat menetapkan OWNER atau menghapus OWNER; aturan terakhir dan undangan perlu difinalisasi. Menonaktifkan akun global berbeda dari menghapus keanggotaan tim. Dokumen ini tidak menganggap tim sebagai tenant.
+Role keanggotaan tim: `OWNER`, `ADMIN`, `MEMBER`. Hanya OWNER yang dapat menetapkan role OWNER atau menghapus anggota OWNER, dan OWNER terakhir tidak dapat dihapus. Undangan OWNER hanya dapat dibuat OWNER. Accept invitation membutuhkan akun dengan email yang sama persis (case-insensitive); undangan berlaku 7 hari dan token hanya dikirim kepada pihak yang mengundang melalui respons pembuatan undangan. Menonaktifkan akun global berbeda dari menghapus keanggotaan tim; endpoint ini tidak mengubah `User.status`. Tim bukan tenant.
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
 | GET `/api/teams` | Login; tim yang diikuti | `page`, `limit` | — | 200 `{"success":true,"data":[{"id":"cteam1","name":"Tim Internal","slug":"tim-internal"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
 | GET `/api/teams/{teamId}/members` | Tim | `teamId`, `page`, `limit`, `search` | — | 200 `{"success":true,"data":[{"userId":"cuser1","name":"Ayu","role":"OWNER"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 403, 404, 422 |
 | GET `/api/teams/{teamId}/members/{userId}` | Tim | `teamId`, `userId` | — | 200 `{"success":true,"data":{"userId":"cuser1","name":"Ayu","role":"OWNER"}}` | 401, 403, 404, 422 |
-| POST `/api/teams/{teamId}/invitations` | Tim admin | `teamId` | `{"email":"baru@example.test","role":"MEMBER"}` | 201 `{"success":true,"data":{"id":"cinvite1","email":"baru@example.test","role":"MEMBER","expiresAt":"2027-01-09T00:00:00.000Z"}}` | 400, 401, 403, 404, 409, 422 |
+| POST `/api/teams/{teamId}/invitations` | OWNER/ADMIN; hanya OWNER boleh mengundang OWNER | `teamId` | `{"email":"baru@example.test","role":"MEMBER"}` | 201 `{"success":true,"data":{"id":"cinvite1","email":"baru@example.test","role":"MEMBER","expiresAt":"2027-01-09T00:00:00.000Z"}}` | 400, 401, 403, 404, 409, 422 |
 | POST `/api/team-invitations/accept` | Login; email sesuai undangan | — | `{"token":"<invitation-token>"}` | 200 `{"success":true,"data":{"teamId":"cteam1","role":"MEMBER"}}` | 400, 401, 403, 404, 422 |
 | PATCH `/api/teams/{teamId}/members/{userId}` | Tim admin; batas OWNER berlaku | `teamId`, `userId` | `{"role":"ADMIN"}` | 200 `{"success":true,"data":{"userId":"cuser2","role":"ADMIN"}}` | 400, 401, 403, 404, 422 |
 | DELETE `/api/teams/{teamId}/members/{userId}` | Tim admin; batas OWNER berlaku | `teamId`, `userId` | — | 200 `{"success":true,"data":{"removed":true}}` | 400, 401, 403, 404, 422 |

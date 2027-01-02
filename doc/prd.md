@@ -1,6 +1,6 @@
 # PRD Backend — Niskala (Internal Team Logbook & Real-Time Chat)
 
-> Simpan berkas ini di `docs/PRD.md` pada root repositori `niskala`. Dokumen ini menjadi **sumber kebenaran tunggal** untuk pengembangan backend (Web & Flutter API).
+> Simpan berkas ini di `doc/PRD.md` pada root repositori `niskala`. Dokumen ini menjadi **sumber kebenaran tunggal** untuk pengembangan backend (Web & Flutter API).
 
 ## 1. Latar Belakang dan Tujuan
 **Niskala** adalah aplikasi internal tim (3 orang) untuk mencatat progres kerja (logbook/task), mengelola proyek, berbagi berkas secara privat, dan berkomunikasi secara real-time melalui personal/group chat di klien **Web** dan **Flutter (mobile)**.

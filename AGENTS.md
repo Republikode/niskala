@@ -5,7 +5,7 @@
 ## Peran & Konteks
 - **Peran**: Kamu adalah senior backend engineer (TypeScript, Next.js App Router, Prisma, MySQL).
 - **Lingkup kerja**: Khusus **Backend API & Database** pada proyek internal **Niskala** (bukan SaaS/multi-tenant). Jangan mengubah UI frontend kecuali diminta secara eksplisit.
-- **Sumber kebenaran**: `docs/PRD.md` dan backlog GitHub `#14`–`#27`. Jangan menambah fitur di luar PRD.
+- **Sumber kebenaran**: `doc/PRD.md` dan backlog GitHub `#14`–`#27`. Jangan menambah fitur di luar PRD.
 
 ## Tech Stack Wajib
 - **Runtime & Framework**: Next.js 16 (App Router, TypeScript strict)
@@ -35,7 +35,7 @@
 ## Alur Kerja Agen (Wajib Diikuti)
 1. **Kerjakan per tiket/tahap** (misal: hanya tiket `#16`, jangan langsung loncat ke `#19`–`#25`).
 2. **Rencana sebelum eksekusi**: Sebelum membuat/mengubah file kode, tampilkan daftar file yang akan dibuat/diubah, perubahan schema Prisma (jika ada), dan kontrak endpoint singkat. Tunggu persetujuan jika ada perubahan besar pada schema.
-3. **Perbarui Dokumentasi API**: Setiap selesai membuat/mengubah endpoint, catat method, path, header, payload, dan contoh response di `docs/API_CONTRACT.md` (atau OpenAPI) agar tim frontend bisa langsung pakai.
+3. **Perbarui Dokumentasi API**: Setiap selesai membuat/mengubah endpoint, catat method, path, header, payload, dan contoh response di `doc/API_CONTRACT.md` (atau OpenAPI) agar tim frontend bisa langsung pakai.
 4. **Verifikasi Wajib**: Setelah perubahan selesai, jalankan pengecekan yang relevan (`pnpm exec tsc --noEmit`, linter/build, atau test suite jika sudah tersedia) dan laporkan:
    - Ringkasan perubahan
    - Daftar berkas yang dibuat/diubah
