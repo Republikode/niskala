@@ -3,6 +3,7 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import { requireAuth, requireMembership } from "@/lib/auth";
 import { created, ok } from "@/lib/api-response";
 import { handleApiError } from "@/lib/errors";
+import { createNotification } from "@/lib/notifications";
 import { parseJsonBody } from "@/lib/request-validation";
 import { prisma } from "@/lib/prisma";
 import {
@@ -104,6 +105,16 @@ export async function POST(
       },
       select: taskSelect,
     });
+
+    if (task.assigneeId && task.assigneeId !== user.id) {
+      await createNotification({
+        userId: task.assigneeId,
+        type: "TASK_ASSIGNED",
+        title: "Task baru ditugaskan",
+        message: `Anda ditugaskan pada task "${task.title}"`,
+        link: `/tasks/${task.id}`,
+      });
+    }
 
     return created(task);
   } catch (error) {

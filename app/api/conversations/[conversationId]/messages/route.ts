@@ -5,6 +5,7 @@ import {
   requireConversationMembership,
 } from "@/lib/chat-access";
 import { handleApiError } from "@/lib/errors";
+import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { triggerMessageCreated } from "@/lib/pusher";
 import { parseJsonBody } from "@/lib/request-validation";
@@ -62,7 +63,10 @@ export async function POST(
       await context.params
     );
 
-    await requireConversationMembership(conversationId, user.id);
+    const { conversation } = await requireConversationMembership(
+      conversationId,
+      user.id
+    );
 
     const body = await parseJsonBody(request, createMessageSchema);
     const message = await prisma.message.create({
@@ -80,6 +84,28 @@ export async function POST(
     } catch (error) {
       console.warn(
         "[pusher] Event pesan dilewati setelah pesan tersimpan.",
+        error instanceof Error ? error.message : "unknown error"
+      );
+    }
+
+    try {
+      const senderName = user.name?.trim() || user.username || "Pengguna";
+      await Promise.allSettled(
+        conversation.members
+          .filter((member) => member.userId !== user.id)
+          .map((member) =>
+            createNotification({
+              userId: member.userId,
+              type: "NEW_MESSAGE",
+              title: "Pesan baru",
+              message: `Pesan baru dari ${senderName}: ${message.content ?? ""}`,
+              link: `/conversations/${conversationId}`,
+            })
+          )
+      );
+    } catch (error) {
+      console.warn(
+        "[notifications] Notifikasi pesan baru dilewati.",
         error instanceof Error ? error.message : "unknown error"
       );
     }

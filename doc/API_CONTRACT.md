@@ -315,14 +315,36 @@ Daftar task mendukung `page` (default 1), `limit` (1–100, default 20), filter 
 
 ## Notifikasi (#24)
 
-Notifikasi dibuat server dari aksi yang relevan, termasuk penugasan task dan pesan baru; tidak ada endpoint publik untuk membuat notifikasi arbitrer. Enum tipe mengikuti skema: `TASK_ASSIGNED`, `TASK_UPDATED`, `TASK_COMMENTED`, `PROJECT_INVITATION`, `TEAM_INVITATION`, `NEW_MESSAGE`, `FILE_SHARED`, `SYSTEM`.
+Status: **diimplementasikan**. Notifikasi dibuat server dari aksi yang relevan; tidak ada endpoint publik untuk membuat notifikasi arbitrer. Enum tipe mengikuti skema: `TASK_ASSIGNED`, `TASK_UPDATED`, `TASK_COMMENTED`, `PROJECT_INVITATION`, `TEAM_INVITATION`, `NEW_MESSAGE`, `FILE_SHARED`, `SYSTEM`.
+
+Aturan perilaku:
+- Semua endpoint wajib Bearer access token (`401`) dan hanya mengakses notifikasi milik pengguna yang login.
+- `GET /api/notifications` mendukung `page` (default 1), `limit` (1–100, default 20), dan `isRead` opsional (`true`/`false`; `isRead=false` untuk filter belum dibaca). Query asing, `isRead` selain `true`/`false`, atau nilai paginasi tidak valid ditolak `422`. Urutan terbaru lebih dulu (`createdAt desc`). Field data: `id`, `type`, `title`, `message`, `link`, `isRead`, `readAt`, `createdAt`.
+- `GET /api/notifications/unread-count` tidak menerima query (`422` bila ada) dan mengembalikan jumlah notifikasi `isRead=false` milik pengguna.
+- `PATCH /api/notifications/{notificationId}/read` dan `PATCH /api/notifications/read-all` mewajibkan `Content-Type: application/json` dan body objek kosong `{}` (`400` untuk Content-Type/JSON tidak valid; `422` untuk field asing, query, atau params tidak valid). Mark-read bersifat idempotent: notifikasi yang sudah dibaca mengembalikan `readAt` yang sama. Notifikasi tidak ada menghasilkan `404`; notifikasi milik pengguna lain menghasilkan `403`.
+- Pembuatan notifikasi bersifat best-effort dan tidak menggagalkan aksi utama bila gagal: `TASK_ASSIGNED` saat task dibuat/di-assign ke pengguna lain, `NEW_MESSAGE` untuk anggota lain saat pesan baru dikirim, serta `TEAM_INVITATION` untuk pengguna terdaftar saat undangan tim dibuat dan untuk pengundang saat undangan diterima.
 
 | Method & path | Akses | Query / params | Body JSON contoh | Sukses contoh | Error relevan |
 |---|---|---|---|---|---|
-| GET `/api/notifications` | Sendiri | `page`, `limit`, `isRead` opsional | — | 200 `{"success":true,"data":[{"id":"cnotif1","type":"TASK_ASSIGNED","title":"Task baru","message":"Anda mendapat task","isRead":false,"createdAt":"2027-01-02T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
-| GET `/api/notifications/unread-count` | Sendiri | — | — | 200 `{"success":true,"data":{"count":1}}` | 401 |
-| PATCH `/api/notifications/{notificationId}/read` | Pemilik notifikasi | `notificationId` | `{}` | 200 `{"success":true,"data":{"id":"cnotif1","isRead":true,"readAt":"2027-01-02T11:00:00.000Z"}}` | 401, 403, 404, 422 |
-| POST `/api/notifications/read-all` | Sendiri | — | `{}` | 200 `{"success":true,"data":{"updatedCount":1}}` | 401, 422 |
+| GET `/api/notifications` | Sendiri | `page`, `limit`, `isRead` opsional | — | 200 `{"success":true,"data":[{"id":"cnotif1","type":"TASK_ASSIGNED","title":"Task baru","message":"Anda mendapat task","link":"/tasks/ctask1","isRead":false,"readAt":null,"createdAt":"2027-01-02T10:00:00.000Z"}],"meta":{"page":1,"limit":20,"total":1,"hasMore":false}}` | 401, 422 |
+| GET `/api/notifications/unread-count` | Sendiri | — | — | 200 `{"success":true,"data":{"count":1}}` | 401, 422 |
+| PATCH `/api/notifications/{notificationId}/read` | Pemilik notifikasi | `notificationId` | `{}` | 200 `{"success":true,"data":{"id":"cnotif1","isRead":true,"readAt":"2027-01-02T11:00:00.000Z"}}` | 400, 401, 403, 404, 422 |
+| PATCH `/api/notifications/read-all` | Sendiri | — | `{}` | 200 `{"success":true,"data":{"updatedCount":1}}` | 400, 401, 422 |
+
+Contoh uji:
+
+```sh
+# Daftar notifikasi (semua / belum dibaca) dengan paginasi
+curl "$BASE_URL/api/notifications?page=1&limit=20" -H "Authorization: Bearer $ACCESS_TOKEN"
+curl "$BASE_URL/api/notifications?isRead=false&page=1&limit=20" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Jumlah notifikasi belum dibaca
+curl "$BASE_URL/api/notifications/unread-count" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# Tandai satu dan semua notifikasi sudah dibaca
+curl -X PATCH "$BASE_URL/api/notifications/cnotif1/read" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{}'
+curl -X PATCH "$BASE_URL/api/notifications/read-all" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" -d '{}'
+```
 
 ## Tim dan anggota (#25)
 
